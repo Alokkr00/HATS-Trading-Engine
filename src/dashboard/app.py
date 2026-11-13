@@ -974,15 +974,31 @@ def get_performance() -> dict[str, Any]:
 
 
 @app.post("/api/action/liquidate", dependencies=[Depends(require_admin)])
-def post_liquidate() -> dict[str, str]:
-    """Trigger an emergency flatten command on the OMS to liquidate all positions."""
-    logger.warning("Emergency Liquidation triggered from the Dashboard UI!")
+def post_liquidate(symbol: str | None = None) -> dict[str, str]:
+    """Trigger an emergency flatten command on the OMS to liquidate all or specific positions."""
+    target_desc = f"position {symbol}" if symbol else "all positions"
+    logger.warning(f"Emergency Liquidation triggered for {target_desc} from Dashboard API!")
+    
+    # 1. Attempt live liquidation on Alpaca if configured
+    try:
+        from src.execution.alpaca_client import AlpacaClient
+        if AlpacaClient.is_configured():
+            ac = AlpacaClient()
+            if symbol:
+                ac._client.close_position(symbol)
+                logger.info(f"Closed position for {symbol} on Alpaca broker.")
+            else:
+                ac._client.close_all_positions(cancel_orders=True)
+                logger.info("Closed all positions on Alpaca broker.")
+    except Exception as alpaca_err:
+        logger.warning(f"Could not execute live Alpaca liquidation ({alpaca_err}); proceeding with local state sync.")
+
     state_file = EXECUTION_DIR / "oms_state.json"
     if not state_file.exists():
         raise HTTPException(status_code=400, detail="No active OMS state found to liquidate.")
         
     try:
-        # 1. Read open positions
+        # 2. Read open positions
         with open(state_file, "r", encoding="utf-8") as f:
             state = json.load(f)
         portfolio = state.get("portfolio", {})
@@ -991,36 +1007,43 @@ def post_liquidate() -> dict[str, str]:
         if not positions:
             return {"status": "success", "message": "No active positions held."}
 
-        # 2. Mock order creation to close positions
+        target_positions = {symbol: positions[symbol]} if (symbol and symbol in positions) else positions
+        if not target_positions and symbol:
+            return {"status": "success", "message": f"Position {symbol} not found in open positions."}
+
+        # 3. Close target positions and update state
         net_liq = portfolio.get("cash", {}).get("net_liquidity", 100000.0)
-        portfolio["positions"] = {}
-        portfolio["cash"] = {
-            "net_liquidity": net_liq,
-            "cash_balance": net_liq
-        }
+        if symbol and symbol in positions:
+            del positions[symbol]
+        else:
+            portfolio["positions"] = {}
+            portfolio["cash"] = {
+                "net_liquidity": net_liq,
+                "cash_balance": net_liq
+            }
         portfolio["updated_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
         
-        # Log a mock transaction for the close trades
-        for symbol, pos in positions.items():
+        # Log transaction for closed positions
+        for s_sym, pos in target_positions.items():
             qty = pos.get("quantity", 0)
             cost = pos.get("cost_price", 0.0)
             
             # Retrieve latest close price
             store = DataStore(raw_dir=str(PROJECT_ROOT / "data" / "raw"))
             try:
-                df = store.load(symbol, allow_missing=True)
+                df = store.load(s_sym, allow_missing=True)
             except Exception:
                 df = None
             close_price = float(df["close"].iloc[-1]) if df is not None and not df.empty and "close" in df.columns else float(pos.get("current_price") or cost)
             
             transaction = {
-                "client_order_id": f"liquidate_{symbol}_{uuid.uuid4().hex[:6]}",
+                "client_order_id": f"liquidate_{s_sym}_{uuid.uuid4().hex[:6]}",
                 "order_id": f"liq_broker_{uuid.uuid4().hex[:6]}",
-                "symbol": symbol,
-                "side": "SELL",
-                "qty": qty,
+                "symbol": s_sym,
+                "side": "SELL" if qty > 0 else "BUY",
+                "qty": abs(qty),
                 "price": close_price,
-                "filled_qty": qty,
+                "filled_qty": abs(qty),
                 "avg_price": close_price,
                 "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
             }

@@ -70,12 +70,15 @@ class CircuitBreaker:
         self,
         net_liquidity: float,
         trades_today: int = 0,
+        baseline_equity: float | None = None,
     ) -> tuple[bool, str]:
         """Perform risk check.
 
         Args:
             net_liquidity: Current net account liquidation value.
             trades_today: Total trades executed today.
+            baseline_equity: Optional prior-day closing equity (e.g. from Alpaca last_equity)
+                used to anchor daily drawdown calculations across server restarts.
 
         Returns:
             Tuple of (is_allowed, reason). If is_allowed is False, trading is blocked.
@@ -85,7 +88,7 @@ class CircuitBreaker:
 
         # Handle date transition (reset daily start equity and trade counts)
         if self.state["last_check_date"] != today_str:
-            self.state["daily_start_equity"] = net_liquidity
+            self.state["daily_start_equity"] = baseline_equity if (baseline_equity and baseline_equity > 0.0) else net_liquidity
             self.state["trades_today_count"] = 0
             self.state["last_check_date"] = today_str
             # If we were halted for daily limits/trade count yesterday, auto-resume
@@ -97,12 +100,15 @@ class CircuitBreaker:
 
         # Initialize start equity if first run of the day
         if self.state["daily_start_equity"] <= 0.0:
-            self.state["daily_start_equity"] = net_liquidity
+            self.state["daily_start_equity"] = baseline_equity if (baseline_equity and baseline_equity > 0.0) else net_liquidity
             self._save_state()
 
         # Update equity peak
         if net_liquidity > self.state["equity_peak"]:
             self.state["equity_peak"] = net_liquidity
+            self._save_state()
+        elif self.state["equity_peak"] <= 0.0:
+            self.state["equity_peak"] = max(net_liquidity, baseline_equity or 0.0)
             self._save_state()
 
         # Check if already halted and in cooldown

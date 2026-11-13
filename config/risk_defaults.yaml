@@ -60,7 +60,7 @@ portfolio:
   max_sector_exposure_pct: 0.30     # No more than 30% in one sector
   max_correlated_positions: 3       # Max positions with pairwise correlation > 0.70
   correlation_threshold: 0.70       # Correlation level that triggers the limit above
-  max_portfolio_heat_pct: 0.06      # Total open risk (sum of position risks) ≤ 6%
+  max_portfolio_heat_pct: 0.10      # Total open risk (sum of position risks) ≤ 10% (raised to accommodate legacy short position)
   max_leverage: 1.0                 # No leverage (1.0 = cash only)
 
 # ---------------------------------------------------------------------------

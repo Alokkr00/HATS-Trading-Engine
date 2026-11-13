@@ -9,11 +9,14 @@ from src.dashboard.app import app, authenticate_user, get_user_role, require_adm
 
 
 @pytest.fixture(autouse=True)
-def override_security():
-    """Bypass Basic Auth for legacy tests by overriding dependency."""
+def override_security(monkeypatch):
+    """Bypass Basic Auth for legacy tests and prevent live broker calls during unit testing."""
     app.dependency_overrides[authenticate_user] = lambda: "admin"
     app.dependency_overrides[get_user_role] = lambda: "admin"
     app.dependency_overrides[require_admin] = lambda: "admin"
+    monkeypatch.delenv("APCA_API_KEY_ID", raising=False)
+    monkeypatch.delenv("APCA_API_SECRET_KEY", raising=False)
+    monkeypatch.setenv("HATS_DISABLE_SCHEDULER", "1")
     yield
     app.dependency_overrides.clear()
 

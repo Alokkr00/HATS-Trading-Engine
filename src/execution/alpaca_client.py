@@ -124,6 +124,7 @@ class AlpacaClient:
                 "equity": float(acc.equity or 0),
                 "buying_power": float(acc.buying_power or 0),
                 "portfolio_value": float(acc.portfolio_value or 0),
+                "last_equity": float(getattr(acc, "last_equity", 0.0) or 0.0),
                 "pattern_day_trader": bool(getattr(acc, "pattern_day_trader", False)),
                 "trading_blocked": bool(getattr(acc, "trading_blocked", False)),
             }
@@ -373,12 +374,14 @@ class AlpacaClient:
 
             cash_balance = float(account.cash)
             net_liquidity = float(account.equity)
+            last_equity = float(getattr(account, "last_equity", 0.0) or 0.0)
 
             return {
                 "positions": positions,
                 "cash": {
                     "cash_balance": cash_balance,
                     "net_liquidity": net_liquidity,
+                    "last_equity": last_equity,
                 },
             }
         except Exception as exc:

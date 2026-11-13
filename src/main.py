@@ -226,7 +226,8 @@ def run_trading_cycle(
     except Exception:
         trades_today = 0
 
-    allowed, reason = cb.check(net_liquidity=net_equity, trades_today=trades_today)
+    baseline_equity = float(cash_data.get("last_equity", 0.0))
+    allowed, reason = cb.check(net_liquidity=net_equity, trades_today=trades_today, baseline_equity=baseline_equity)
     if not allowed:
         logger.critical(f"Trading cycle blocked by Circuit Breaker: {reason}")
         send_telegram_alert(f"⚠️ <b>H.A.T.S Circuit Breaker Active</b>: {reason}. Cycle skipped.")
@@ -502,6 +503,15 @@ def run_trading_cycle(
                 held_position = next((pos for pos in current_positions if pos.get("symbol") == trade_symbol), None)
 
             if signal == 1:  # BUY
+                # Gate: verify BUY action is allowed under the current market regime
+                if trade_symbol == symbol and "BUY" not in allowed_actions:
+                    logger.info(
+                        f"Buy signal for {trade_symbol} blocked by Market Regime Classifier: "
+                        f"Current regime {regime_state.name} permits only {allowed_actions}."
+                    )
+                    log_decision("REJECTED_REGIME_ACTION", False, f"Regime {regime_state.name} prohibits BUY")
+                    continue
+
                 if held_position:
                     logger.debug(f"Buy signal ignored for {trade_symbol}: Position already held.")
                     log_decision("REJECTED_ALREADY_HELD", False, "Position already held")

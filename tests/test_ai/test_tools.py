@@ -33,7 +33,19 @@ def test_get_live_portfolio_summary_tool():
     assert isinstance(res["positions"], list)
 
 
-def test_fetch_ticker_data_summary_tool():
+def test_fetch_ticker_data_summary_tool(monkeypatch):
+    import numpy as np
+    import pandas as pd
+    # Hermetic mock: generate synthetic OHLC data so test never relies on live network
+    dates = pd.date_range("2025-01-01", periods=250, freq="B")
+    mock_df = pd.DataFrame({
+        "Open": np.linspace(450, 500, 250),
+        "High": np.linspace(455, 505, 250),
+        "Low": np.linspace(445, 495, 250),
+        "Close": np.linspace(450, 500, 250),
+        "Volume": 1000000,
+    }, index=dates)
+    monkeypatch.setattr("yfinance.download", lambda *args, **kwargs: mock_df)
     res = fetch_ticker_data_summary("SPY")
     assert res["status"] == "success"
     assert res["symbol"] == "SPY"
