@@ -575,3 +575,28 @@ def test_api_state_with_missing_disk_parquet_succeeds(client):
             assert xle_pos["unrealized_pnl"] == 100.0
 
 
+def test_post_run_now_endpoint():
+    """Test post_run_now function triggers cycle thread and returns success."""
+    from src.dashboard.app import post_run_now
+    with patch("src.dashboard.app.threading.Thread") as mock_thread_cls:
+        mock_thread = MagicMock()
+        mock_thread_cls.return_value = mock_thread
+        res = post_run_now(interval="15m")
+        assert res["status"] == "success"
+        assert "15m" in res["message"]
+        mock_thread.start.assert_called_once()
+
+
+def test_post_heartbeat_endpoint():
+    """Test post_heartbeat function dispatches heartbeat alert to Telegram."""
+    from src.dashboard.app import post_heartbeat
+    with patch("src.utils.notifier.send_telegram_alert") as mock_alert:
+        res = post_heartbeat()
+        assert res["status"] == "success"
+        assert mock_alert.called
+        # Verify message formatting
+        sent_msg = mock_alert.call_args[0][0]
+        assert "H.A.T.S Operator Heartbeat" in sent_msg
+        assert "Server Status" in sent_msg
+
+

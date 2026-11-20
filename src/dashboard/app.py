@@ -205,7 +205,7 @@ def _trading_scheduler_loop() -> None:
         except Exception as sync_err:
             logger.warning(f"Initial portfolio sync skipped on startup: {sync_err}")
 
-    send_telegram_alert("🤖 H.A.T.S Trading Scheduler active on cloud server. Scheduled daily for market open (09:35 ET).")
+    send_telegram_alert("🤖 <b>H.A.T.S Trading Scheduler Active</b> on cloud server. Scheduled daily for market open (09:35 ET).")
 
     et_tz = pytz.timezone("America/New_York")
     last_run_date: str | None = None
@@ -237,11 +237,16 @@ def _trading_scheduler_loop() -> None:
                 last_run_date = today_str
                 logger.info(f"Trading scheduler triggering daily cycle for {today_str}...")
                 try:
+                    send_telegram_alert(
+                        f"⏰ <b>H.A.T.S Daily Market Open Cycle Starting</b>\n"
+                        f"• <b>Date</b>: <code>{today_str} 09:35 ET</code>\n"
+                        f"• <b>Status</b>: Ingesting data & evaluating strategy rules"
+                    )
                     run_trading_cycle(interval="1d", use_options=False, force_run=False)
                     logger.info(f"Daily trading cycle completed for {today_str}.")
                 except Exception as cycle_err:
                     logger.error(f"Trading cycle error: {cycle_err}", exc_info=True)
-                    send_telegram_alert(f"⚠️ H.A.T.S Daily Cycle Error: {cycle_err}")
+                    send_telegram_alert(f"⚠️ <b>H.A.T.S Daily Cycle Error</b>: {cycle_err}")
 
             # Sleep 5 minutes then re-check conditions
             _scheduler_stop.wait(timeout=300)
@@ -1109,30 +1114,110 @@ def post_toggle(active: bool) -> dict[str, Any]:
 
 
 @app.post("/api/action/run-now", dependencies=[Depends(require_admin)])
-def post_run_now() -> dict[str, Any]:
-    """Manually trigger a trading cycle. Respects market hours — will not place orders outside 9:30 AM–4:00 PM ET."""
+def post_run_now(interval: str = "15m") -> dict[str, Any]:
+    """Manually or remotely trigger a trading cycle. Respects market hours — will not place orders outside 9:30 AM–4:00 PM ET."""
     def _run_cycle():
         try:
             from src.main import run_trading_cycle
             from src.utils.helpers import is_market_open
-            logger.info("Manual trading cycle triggered via /api/action/run-now")
-            if not is_market_open():
+            from src.utils.notifier import send_telegram_alert
+            from zoneinfo import ZoneInfo
+
+            logger.info(f"Trading cycle triggered via /api/action/run-now (interval={interval})")
+            now_et = dt.datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M ET")
+            market_open = is_market_open()
+
+            # Dispatch immediate heartbeat notification to Telegram
+            market_state_str = "Open 🟢 (Executing Live)" if market_open else "Closed 🔴 (Data Refresh Only)"
+            send_telegram_alert(
+                f"⚡ <b>H.A.T.S Cycle Triggered</b> [<code>{interval}</code>]\n"
+                f"• <b>Timestamp</b>: <code>{now_et}</code>\n"
+                f"• <b>Source</b>: Remote / Cron Scheduler (Render Cloud)\n"
+                f"• <b>Market Session</b>: {market_state_str}"
+            )
+
+            if not market_open:
                 logger.info("run-now called outside market hours — data refresh only, no orders placed.")
-                send_telegram_alert("ℹ️ Manual cycle triggered outside market hours. Data refreshed but no orders placed.")
-                # Still refresh data even outside market hours for signal preview
-                run_trading_cycle(interval="1d", use_options=False, force_run=True)
+                run_trading_cycle(interval=interval, use_options=False, force_run=True)
                 return
-            run_trading_cycle(interval="1d", use_options=False, force_run=False)
-            logger.info("Manual trading cycle completed.")
+            run_trading_cycle(interval=interval, use_options=False, force_run=False)
+            logger.info("Trading cycle completed.")
         except Exception as e:
-            logger.error(f"Manual trading cycle error: {e}", exc_info=True)
+            logger.error(f"Trading cycle error: {e}", exc_info=True)
+            from src.utils.notifier import send_telegram_alert
+            send_telegram_alert(f"⚠️ <b>H.A.T.S Cloud Cycle Error</b> [<code>{interval}</code>]:\n<code>{e}</code>")
 
     t = threading.Thread(target=_run_cycle, name="manual-cycle", daemon=True)
     t.start()
     from src.utils.helpers import is_market_open
     if is_market_open():
-        return {"status": "success", "message": "Trading cycle started during market hours. Real orders will be placed. Check Telegram for results."}
-    return {"status": "success", "message": "Market is currently closed. Data will be refreshed but no orders placed until next market open (9:30 AM ET)."}
+        return {"status": "success", "message": f"Trading cycle ({interval}) started during market hours. Real orders will be placed. Check Telegram for results."}
+    return {"status": "success", "message": f"Market is currently closed. Data will be refreshed ({interval}) but no orders placed until next market open (9:30 AM ET)."}
+
+
+@app.post("/api/action/heartbeat", dependencies=[Depends(require_admin)])
+def post_heartbeat() -> dict[str, Any]:
+    """Manually dispatch an immediate heartbeat status alert to Telegram."""
+    from src.utils.notifier import send_telegram_alert
+    from src.utils.helpers import is_market_open
+    from zoneinfo import ZoneInfo
+
+    now_et = dt.datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M:%S ET")
+    now_utc = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+    positions_count = 0
+    cash_val = 0.0
+    equity_val = 0.0
+    positions_str = "None"
+
+    # Fast in-memory / local state lookup (avoids blocking network calls)
+    positions_map = {}
+    try:
+        state_file = EXECUTION_DIR / "oms_state.json"
+        if state_file.exists():
+            with open(state_file, "r", encoding="utf-8") as f:
+                st = json.load(f)
+                p = st.get("portfolio", {})
+                positions_map = p.get("positions", {})
+                cash_val = float(p.get("cash", {}).get("cash_balance", 0.0))
+                equity_val = float(p.get("cash", {}).get("net_liquidity", 0.0))
+    except Exception:
+        pass
+
+    if not positions_map:
+        try:
+            equity_val, cash_val = db.get_cash()
+            for pos in db.get_positions():
+                positions_map[pos["symbol"]] = pos
+        except Exception:
+            pass
+
+    positions_count = len(positions_map)
+    if positions_count > 0:
+        positions_str = ", ".join(list(positions_map.keys())[:6])
+        if positions_count > 6:
+            positions_str += f" +{positions_count - 6} more"
+
+    market_status = "Open 🟢" if is_market_open() else "Closed 🔴"
+    bot_status = "Active 🟢" if is_bot_active() else "Paused ⏸️"
+
+    msg = (
+        f"💓 <b>H.A.T.S Operator Heartbeat</b>\n"
+        f"• <b>Time ET</b>: <code>{now_et}</code>\n"
+        f"• <b>Time UTC</b>: <code>{now_utc}</code>\n"
+        f"• <b>Server Status</b>: Online (Render Cloud)\n"
+        f"• <b>Market Session</b>: {market_status}\n"
+        f"• <b>Bot State</b>: {bot_status}\n"
+        f"• <b>Positions Active</b>: <b>{positions_count}</b> ({positions_str})\n"
+        f"• <b>Net Equity</b>: ${equity_val:,.2f} | <b>Cash</b>: ${cash_val:,.2f}"
+    )
+
+    try:
+        send_telegram_alert(msg)
+        return {"status": "success", "message": "Heartbeat successfully dispatched to Telegram."}
+    except Exception as te:
+        logger.error(f"Failed to dispatch heartbeat: {te}")
+        raise HTTPException(status_code=500, detail=f"Failed to transmit heartbeat: {te}")
 
 
 @app.websocket("/ws/live")

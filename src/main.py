@@ -775,9 +775,29 @@ def run_trading_cycle(
     else:
         logger.info("[DRY-RUN SIMULATION] Skipping Alpaca order sync.")
     status_suffix = " (DRY-RUN SIMULATION)" if dry_run else ""
-    msg = f"✅ H.A.T.S Systematic trading cycle ({interval}) completed successfully{status_suffix}."
-    logger.info(msg)
-    send_telegram_alert(msg)
+
+    current_heat = float(heat_tracker.calculate_heat(current_positions, net_equity))
+    max_heat = float(heat_tracker.max_portfolio_heat_pct)
+    signals_count = len(signals_to_execute)
+    signals_text = f"<b>{signals_count}</b> entry signals evaluated" if signals_count > 0 else "0 (No qualifying entries)"
+
+    pos_symbols = ", ".join([p.get("symbol", "") for p in current_positions[:6]])
+    if len(current_positions) > 6:
+        pos_symbols += f" +{len(current_positions) - 6} more"
+    if not pos_symbols:
+        pos_symbols = "None (100% Cash)"
+
+    completion_msg = (
+        f"✅ <b>H.A.T.S Trading Cycle Completed</b> [<code>{interval}</code>]{status_suffix}\n"
+        f"• <b>Market Regime</b>: <code>{regime_state.name}</code> (Mult: {size_multiplier:.2f}x)\n"
+        f"• <b>Watchlist Scanned</b>: <b>{len(watchlist)}</b> tickers\n"
+        f"• <b>Signals Generated</b>: {signals_text}\n"
+        f"• <b>Active Positions</b>: <b>{len(current_positions)}</b> ({pos_symbols})\n"
+        f"• <b>Portfolio Heat</b>: {current_heat*100:.2f}% / {max_heat*100:.1f}%\n"
+        f"• <b>Net Equity</b>: ${net_equity:,.2f}"
+    )
+    logger.info(f"H.A.T.S Systematic trading cycle ({interval}) completed successfully{status_suffix}.")
+    send_telegram_alert(completion_msg)
 
     # 7. Check if Friday EOD to compile the weekly report
     try:

@@ -22,7 +22,7 @@ jobs:
         echo "Pinging Render server for intraday cycle..."
         PASS="${{ secrets.DASHBOARD_PASSWORD }}"
         [ -z "$PASS" ] && PASS="hats_secure_pass"
-        HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "https://hats-ae7x.onrender.com/api/action/run-now" \
+        HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST "https://hats-ae7x.onrender.com/api/action/run-now?interval=15m" \
           -u "admin:$PASS" \
           -H "Content-Type: application/json" \
           --max-time 60 || echo "000")
