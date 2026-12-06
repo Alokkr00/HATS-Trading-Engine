@@ -5,15 +5,17 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 from src.execution.db_manager import DatabaseManager
-from src.utils.paths import DB_PATH
+from src.utils.paths import DB_PATH, get_db_uri
 
 logger = logging.getLogger(__name__)
 
 
 def _get_db() -> DatabaseManager:
     """Helper to get a DatabaseManager instance."""
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    return DatabaseManager(DB_PATH)
+    db_uri = get_db_uri()
+    if not db_uri.startswith(("postgresql://", "postgres://")):
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    return DatabaseManager(db_uri)
 
 
 def get_live_portfolio_summary() -> Dict[str, Any]:

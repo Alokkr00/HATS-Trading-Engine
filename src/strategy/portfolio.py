@@ -185,24 +185,27 @@ class PositionSizer:
         account_equity: float = 100000.0,
         max_positions: int | None = None,
         max_sector_pct: float | None = None,
+        new_position: Dict[str, Any] | None = None,
     ) -> bool:
         """Check if adding a new trade violates portfolio risk limits.
 
         Limits:
             - Max concurrent positions (dynamic from config, default 10).
             - Max sector concentration (dynamic from config, default 30%).
-            - Max 15% TIMS Portfolio Margin Stress Drawdown.
+            - Max 15% TIMS Portfolio Margin Stress Drawdown (allows risk-reducing
+              trades if post-trade worst-case stress is lower than pre-trade stress).
 
         Args:
             current_positions: List of active positions. Each position can be a dict
                 or an object. Must have a 'sector' and optionally 'weight' (fraction of equity,
-                e.g. 0.10 for 10%).
+                e.g. 0.10 for 10%) or 'market_value'.
             new_sector: Sector string for the new trade (case-insensitive).
             new_trade_weight: Optional weight of the new trade as a fraction of equity.
                 If not specified, it defaults to 0.10 (conservative maximum position value).
             account_equity: Net portfolio liquidation value.
             max_positions: Optional override for maximum concurrent positions.
             max_sector_pct: Optional override for maximum sector concentration.
+            new_position: Optional candidate position dict used for post-trade TIMS stress check.
 
         Returns:
             True if the trade is allowed under portfolio limits, False otherwise.
@@ -224,15 +227,36 @@ class PositionSizer:
         formatted_positions = [normalize_position(pos) for pos in current_positions]
 
         simulator = PortfolioMarginSimulator()
-        stress_res = simulator.stress_test(formatted_positions, account_equity)
-        if not stress_res["passed"]:
-            logger.warning(
-                "Trade rejected: Portfolio margin stress test failed. Worst-case loss: %.2f%% "
-                "exceeds stress loss limit of %.2f%%.",
-                stress_res["worst_case_pct"] * 100.0,
-                simulator.max_stress_loss_pct * 100.0,
-            )
-            return False
+        pre_stress = simulator.stress_test(formatted_positions, account_equity)
+        if not pre_stress["passed"]:
+            # Evaluate post-trade stress when candidate position is supplied:
+            # allow risk-reducing / hedging trades that lower portfolio tail stress.
+            if new_position is not None:
+                post_positions = formatted_positions + [normalize_position(new_position)]
+                post_stress = simulator.stress_test(post_positions, account_equity)
+                if post_stress["passed"] or post_stress["worst_case_pct"] < pre_stress["worst_case_pct"] - 1e-6:
+                    logger.info(
+                        "Portfolio stress check allowed risk-reducing trade: pre-stress %.2f%% -> post-stress %.2f%%.",
+                        pre_stress["worst_case_pct"] * 100.0,
+                        post_stress["worst_case_pct"] * 100.0,
+                    )
+                else:
+                    logger.warning(
+                        "Trade rejected: Portfolio margin stress test failed. Pre-stress %.2f%% -> Post-stress %.2f%% "
+                        "(limit: %.2f%%).",
+                        pre_stress["worst_case_pct"] * 100.0,
+                        post_stress["worst_case_pct"] * 100.0,
+                        simulator.max_stress_loss_pct * 100.0,
+                    )
+                    return False
+            else:
+                logger.warning(
+                    "Trade rejected: Portfolio margin stress test failed. Worst-case loss: %.2f%% "
+                    "exceeds stress loss limit of %.2f%%.",
+                    pre_stress["worst_case_pct"] * 100.0,
+                    simulator.max_stress_loss_pct * 100.0,
+                )
+                return False
 
         # If new_sector is empty/invalid, log warning but allow or block based on strictness.
         if not new_sector or not isinstance(new_sector, str):
@@ -249,18 +273,22 @@ class PositionSizer:
             if str(sector).strip().lower() == normalized_new_sector:
                 weight = pos.get("weight")
                 if weight is None:
-                    percent = pos.get("percent")
-                    if percent is not None:
-                        weight = percent / 100.0
+                    mkt_val = pos.get("market_value")
+                    if mkt_val is not None and float(mkt_val) != 0.0 and account_equity > 0:
+                        weight = abs(float(mkt_val)) / float(account_equity)
                     else:
-                        weight = 0.10
+                        percent = pos.get("percent")
+                        if percent is not None:
+                            weight = percent / 100.0
+                        else:
+                            weight = 0.10
 
                 existing_sector_weight += weight
 
         trade_weight = new_trade_weight if new_trade_weight is not None else 0.10
         total_sector_weight = existing_sector_weight + trade_weight
 
-        if total_sector_weight > limit_sector_pct:
+        if total_sector_weight > limit_sector_pct + 1e-9:
             logger.warning(
                 "Trade rejected: Adding sector '%s' (weight: %.2f%%) to existing weight (%.2f%%) "
                 "would exceed the maximum sector concentration limit of %.1f%%.",

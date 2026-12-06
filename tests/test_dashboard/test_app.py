@@ -600,3 +600,28 @@ def test_post_heartbeat_endpoint():
         assert "Server Status" in sent_msg
 
 
+def test_api_performance_alpaca_live_fallback(client):
+    """Test /api/performance reconstructs real equity & stats from Alpaca when DB is empty."""
+    mock_client = MagicMock()
+    mock_client.get_portfolio_history.return_value = {
+        "dates": ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"],
+        "equity": [100000.0, 101000.0, 100500.0, 102000.0],
+        "profit_loss": [0.0, 1000.0, -500.0, 1500.0],
+    }
+    mock_client.get_recent_orders.return_value = [
+        {"symbol": "SPY", "side": "BUY", "qty": 10, "filled_qty": 10, "status": "FILLED", "avg_price": 500.0, "timestamp": "2026-12-02T15:00:00+00:00"}
+    ]
+
+    with patch("src.dashboard.app.db") as mock_db, \
+         patch("src.execution.alpaca_client.AlpacaClient.is_configured", return_value=True), \
+         patch("src.execution.alpaca_client.AlpacaClient", return_value=mock_client):
+        mock_db.execute_query.return_value.fetchone.return_value = (0,)
+        res = client.get("/api/performance")
+        assert res.status_code == 200
+        data = res.json()
+        assert data["source"] == "alpaca_live"
+        assert data["equity"] == [100000.0, 101000.0, 100500.0, 102000.0]
+        assert data["stats"]["total_trades"] == 1
+        assert data["stats"]["sharpe_ratio"] != 2.14
+
+

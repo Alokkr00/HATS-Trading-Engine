@@ -52,16 +52,19 @@ class DataStore:
     # Public API
     # ------------------------------------------------------------------
 
-    def save(self, symbol: str, df: pd.DataFrame) -> Path:
+    def save(self, symbol: str, df: pd.DataFrame, interval: str = "1d") -> Path:
         """Save OHLCV DataFrame to Parquet, merging with existing data.
 
-        If a Parquet file already exists for the symbol, the new data
+        If a Parquet file already exists for the symbol/interval, the new data
         is merged (union by index) so that we accumulate history without
         duplicates.
 
         Args:
             symbol: Ticker symbol (e.g. ``"AAPL"``).
             df: DataFrame with DatetimeIndex and OHLCV columns.
+            interval: Bar timeframe (default ``"1d"``). Intraday bars are
+                stored in separate ``{SYMBOL}_{interval}.parquet`` files so
+                they never overwrite daily history.
 
         Returns:
             Path to the written Parquet file.
@@ -70,7 +73,7 @@ class DataStore:
             StoreError: On write failure.
         """
         symbol = symbol.upper().strip()
-        path = self._symbol_path(symbol)
+        path = self._symbol_path(symbol, interval=interval)
 
         try:
             # Remove timezone info for Parquet compatibility (store as UTC)
@@ -100,6 +103,7 @@ class DataStore:
         end: str | datetime | None = None,
         tz: str | None = None,
         allow_missing: bool = False,
+        interval: str = "1d",
     ) -> pd.DataFrame:
         """Load OHLCV data from Parquet, optionally slicing by date.
 
@@ -109,6 +113,7 @@ class DataStore:
             end: Optional end date for slicing (inclusive).
             tz: Optional timezone to convert/localize the index to (e.g. ``"US/Eastern"``).
             allow_missing: If True, returns empty DataFrame instead of raising StoreError.
+            interval: Bar timeframe (default ``"1d"``).
 
         Returns:
             DataFrame with DatetimeIndex and OHLCV columns.
@@ -117,7 +122,7 @@ class DataStore:
             StoreError: If the file does not exist (and allow_missing=False) or cannot be read.
         """
         symbol = symbol.upper().strip()
-        path = self._symbol_path(symbol)
+        path = self._symbol_path(symbol, interval=interval)
 
         if not path.exists():
             if allow_missing:
@@ -156,25 +161,27 @@ class DataStore:
         start: str | datetime | None = None,
         end: str | datetime | None = None,
         tz: str | None = None,
+        interval: str = "1d",
     ) -> pd.DataFrame:
         """Load OHLCV data, returning empty DataFrame on any missing file or read error."""
         try:
-            return self.load(symbol, start=start, end=end, tz=tz, allow_missing=True)
+            return self.load(symbol, start=start, end=end, tz=tz, allow_missing=True, interval=interval)
         except Exception as e:
             logger.warning("[%s] Safe load failed: %s", symbol, e)
             return pd.DataFrame()
 
 
-    def has_symbol(self, symbol: str) -> bool:
+    def has_symbol(self, symbol: str, interval: str = "1d") -> bool:
         """Check whether a Parquet file exists for the symbol.
 
         Args:
             symbol: Ticker symbol.
+            interval: Bar timeframe (default ``"1d"``).
 
         Returns:
             True if a file exists, False otherwise.
         """
-        return self._symbol_path(symbol.upper().strip()).exists()
+        return self._symbol_path(symbol.upper().strip(), interval=interval).exists()
 
     def list_symbols(self) -> list[str]:
         """List all symbols that have cached Parquet files.
@@ -188,17 +195,18 @@ class DataStore:
         logger.debug("Cached symbols: %s", symbols)
         return symbols
 
-    def get_date_range(self, symbol: str) -> tuple[pd.Timestamp, pd.Timestamp] | None:
+    def get_date_range(self, symbol: str, interval: str = "1d") -> tuple[pd.Timestamp, pd.Timestamp] | None:
         """Return the min/max dates stored for a symbol.
 
         Args:
             symbol: Ticker symbol.
+            interval: Bar timeframe (default ``"1d"``).
 
         Returns:
             ``(min_date, max_date)`` or ``None`` if no data exists.
         """
         symbol = symbol.upper().strip()
-        path = self._symbol_path(symbol)
+        path = self._symbol_path(symbol, interval=interval)
         if not path.exists():
             return None
 
@@ -207,16 +215,17 @@ class DataStore:
             return None
         return df.index.min(), df.index.max()
 
-    def delete(self, symbol: str) -> bool:
+    def delete(self, symbol: str, interval: str = "1d") -> bool:
         """Delete the Parquet file for a symbol.
 
         Args:
             symbol: Ticker symbol.
+            interval: Bar timeframe (default ``"1d"``).
 
         Returns:
             True if file was deleted, False if it didn't exist.
         """
-        path = self._symbol_path(symbol.upper().strip())
+        path = self._symbol_path(symbol.upper().strip(), interval=interval)
         if path.exists():
             path.unlink()
             logger.info("Deleted %s", path)
@@ -227,16 +236,20 @@ class DataStore:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _symbol_path(self, symbol: str) -> Path:
-        """Build the file path for a symbol.
+    def _symbol_path(self, symbol: str, interval: str = "1d") -> Path:
+        """Build the file path for a symbol and timeframe interval.
 
         Args:
             symbol: Ticker symbol (already uppercased).
+            interval: Bar timeframe (``"1d"`` uses ``{SYMBOL}.parquet`` for backwards compatibility).
 
         Returns:
-            Path like ``data/raw/AAPL.parquet``.
+            Path like ``data/raw/AAPL.parquet`` or ``data/raw/AAPL_15m.parquet``.
         """
-        return self.raw_dir / f"{symbol}.parquet"
+        clean_interval = (interval or "1d").strip()
+        if clean_interval == "1d":
+            return self.raw_dir / f"{symbol}.parquet"
+        return self.raw_dir / f"{symbol}_{clean_interval}.parquet"
 
     @staticmethod
     def _read_parquet(path: Path) -> pd.DataFrame:

@@ -8,6 +8,7 @@ relative path cwd dependency issues.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -97,6 +98,25 @@ def get_project_path(*subpaths: str) -> Path:
         Fully resolved Path object.
     """
     return PROJECT_ROOT.joinpath(*subpaths).resolve()
+
+
+def get_db_uri() -> str:
+    """Resolve the active database URI, preferring managed PostgreSQL if configured.
+
+    Reads ``DATABASE_URL`` from the environment (normalizing legacy ``postgres://``
+    schemes to ``postgresql://`` for SQLAlchemy 2.0 compatibility). Under ``pytest``
+    it falls back to local SQLite ``DB_PATH`` unless ``TESTING_DATABASE_URL=1``
+    so test suites never mutate a production database.
+    """
+    if "pytest" in sys.modules and os.getenv("TESTING_DATABASE_URL") != "1":
+        return str(DB_PATH)
+
+    db_url = os.getenv("DATABASE_URL", "").strip()
+    if db_url:
+        if db_url.startswith("postgres://"):
+            db_url = "postgresql://" + db_url[len("postgres://"):]
+        return db_url
+    return str(DB_PATH)
 
 
 # Auto-initialize core directories upon module import

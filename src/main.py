@@ -120,20 +120,24 @@ def run_trading_cycle(
     cleaner = DataCleaner()
     store = DataStore(raw_dir=raw_dir)
 
-    def download_and_clean(sym: str) -> None:
+    def download_and_clean(sym: str, target_interval: str = interval, target_start: str = start_str) -> None:
         try:
-            symbol_start_str = start_str
-            if store.has_symbol(sym):
-                date_range = store.get_date_range(sym)
+            symbol_start_str = target_start
+            if store.has_symbol(sym, interval=target_interval):
+                date_range = store.get_date_range(sym, interval=target_interval)
                 if date_range is not None:
                     min_date, max_date = date_range
                     today = pd.Timestamp.now().normalize()
-                    target_start_dt = pd.Timestamp(start_str)
-                    
-                    # If local cache starts too late (e.g. we only have 2 years but want 10 years), full fetch
-                    if min_date > target_start_dt + pd.Timedelta(days=5):
-                        logger.info(f"[{sym}] Cache range insufficient ({min_date.strftime('%Y-%m-%d')} > target {start_str}). Performing full fetch...")
-                    # If max_date is older than yesterday, fetch only the missing window
+                    target_start_dt = pd.Timestamp(target_start)
+
+                    if target_interval != "1d":
+                        now_utc_naive = pd.Timestamp.now(dt.timezone.utc).tz_localize(None)
+                        if max_date >= now_utc_naive - pd.Timedelta(minutes=15):
+                            logger.info(f"[{sym}:{target_interval}] Intraday cache is fresh (last bar: {max_date}). Skipping fetch.")
+                            return
+                        symbol_start_str = max(target_start_dt, max_date - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+                    elif min_date > target_start_dt + pd.Timedelta(days=5):
+                        logger.info(f"[{sym}] Cache range insufficient ({min_date.strftime('%Y-%m-%d')} > target {target_start}). Performing full fetch...")
                     elif max_date < today - pd.Timedelta(days=1):
                         symbol_start_str = (max_date + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
                         logger.info(f"[{sym}] Performing incremental fetch from {symbol_start_str} to {end_str}...")
@@ -141,15 +145,21 @@ def run_trading_cycle(
                         logger.info(f"[{sym}] Cache is up to date (last bar: {max_date.strftime('%Y-%m-%d')}). Skipping fetch.")
                         return
 
-            raw_df = fetcher.fetch(sym, start=symbol_start_str, end=end_str, interval=interval)
+            raw_df = fetcher.fetch(sym, start=symbol_start_str, end=end_str, interval=target_interval)
             clean_df, report = cleaner.clean(raw_df, symbol=sym)
-            store.save(sym, clean_df)
-            logger.info(f"Successfully cached and cleaned {sym} ({len(clean_df)} bars) [Parallel]")
+            store.save(sym, clean_df, interval=target_interval)
+            logger.info(f"Successfully cached and cleaned {sym} [{target_interval}] ({len(clean_df)} bars) [Parallel]")
         except Exception as e:
-            logger.error(f"Failed to fetch/clean data for {sym}: {e}")
+            logger.error(f"Failed to fetch/clean data for {sym} [{target_interval}]: {e}")
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
         executor.map(download_and_clean, watchlist)
+
+    # Ensure daily (1d) bars exist for macro regime classifier (SPY 200-SMA & ^VIX) on intraday cycles
+    if interval != "1d":
+        daily_start_str = (end_date - dt.timedelta(days=data_settings.get("default_history_days", 730))).strftime("%Y-%m-%d")
+        for macro_sym in ("SPY", "^VIX"):
+            download_and_clean(macro_sym, target_interval="1d", target_start=daily_start_str)
 
     # 3. Initialize Alpaca Client and Order Management System (OMS)
     apca_key = os.getenv("APCA_API_KEY_ID", "").strip()
@@ -233,11 +243,13 @@ def run_trading_cycle(
         send_telegram_alert(f"⚠️ <b>H.A.T.S Circuit Breaker Active</b>: {reason}. Cycle skipped.")
         return
 
-    # Load 60-day price history of watchlist to compute correlations
+    # Load price history for correlations (prefer 1d daily history, fall back to active interval)
     price_data = {}
     for sym in watchlist:
         try:
-            p_df = store.load_safe(sym, tz="America/New_York")
+            p_df = store.load_safe(sym, tz="America/New_York", interval="1d")
+            if (p_df is None or p_df.empty) and interval != "1d":
+                p_df = store.load_safe(sym, tz="America/New_York", interval=interval)
             if p_df is not None and not p_df.empty:
                 price_data[sym] = p_df
         except Exception:
@@ -351,7 +363,7 @@ def run_trading_cycle(
             if sym == "^VIX" or sym in inverse_map.values():
                 return sym_signals
 
-            df = store.load_safe(sym, tz="America/New_York")
+            df = store.load_safe(sym, tz="America/New_York", interval=interval)
             if df is None or df.empty:
                 return sym_signals
 
@@ -513,7 +525,44 @@ def run_trading_cycle(
                     continue
 
                 if held_position:
-                    logger.debug(f"Buy signal ignored for {trade_symbol}: Position already held.")
+                    held_qty = int(held_position.get("quantity") or held_position.get("qty") or 0)
+                    if held_qty < 0:
+                        # Open SHORT position: BUY signal covers / reduces the short (risk-reducing)
+                        if trade_symbol in pending_order_symbols:
+                            logger.info(f"Short-cover BUY skipped for {trade_symbol}: Pending order already exists on broker.")
+                            log_decision("REJECTED_ALREADY_HELD", False, "Pending order already exists on broker")
+                            continue
+
+                        cover_qty = abs(held_qty)
+                        max_affordable = int(available_cash / last_close) if last_close > 0 else cover_qty
+                        cover_qty = min(cover_qty, max_affordable)
+                        if cover_qty <= 0:
+                            log_decision("REJECTED_ZERO_SIZE", False, "Insufficient cash to cover short")
+                            continue
+
+                        if dry_run:
+                            logger.info(f"[DRY-RUN SIMULATION] Would cover short position: BUY {cover_qty} shares of {trade_symbol}")
+                            log_decision("DRY_RUN_PASSED", True, f"Simulated BUY cover: {cover_qty} shares at {last_close:.2f}")
+                        else:
+                            logger.info(f"Covering short position via BUY signal: BUY {cover_qty} shares of {trade_symbol}")
+                            oms.place_trade(
+                                symbol=trade_symbol,
+                                side="BUY",
+                                qty=cover_qty,
+                                price=last_close,
+                            )
+                            available_cash -= cover_qty * last_close
+                            remaining_qty = held_qty + cover_qty
+                            if remaining_qty >= 0:
+                                current_positions = [pos for pos in current_positions if pos.get("symbol") != trade_symbol]
+                            else:
+                                held_position["qty"] = remaining_qty
+                                held_position["quantity"] = remaining_qty
+                                held_position["market_value"] = remaining_qty * last_close
+                            log_decision("COVER_SHORT_PLACED", True, f"Covered {cover_qty} short shares")
+                        continue
+
+                    logger.debug(f"Buy signal ignored for {trade_symbol}: Long position already held.")
                     log_decision("REJECTED_ALREADY_HELD", False, "Position already held")
                     continue
 
@@ -523,11 +572,31 @@ def run_trading_cycle(
                     log_decision("REJECTED_ALREADY_HELD", False, "Pending order already exists on broker")
                     continue
 
-                # Check portfolio limits
+                # Estimate candidate sizing up front so sector weight & post-trade TIMS stress are accurate
+                sizing_equity = net_equity * size_multiplier
                 sector = resolver.resolve(trade_symbol)
-                if not sizer.check_portfolio_limits(current_positions, sector, account_equity=net_equity):
+                cand_stop = strat.get_initial_stop_price(df, len(df) - 1, last_close) if not use_options else last_close * 0.5
+                cand_sizing = sizer.calculate_size(sizing_equity, last_close, cand_stop, last_atr, slippage_bps=5.0) if not use_options else {"shares": 1, "notional_value": min(net_equity * 0.05, last_close * 100.0)}
+                cand_notional = float(cand_sizing.get("notional_value") or 0.0)
+                est_weight = (cand_notional / net_equity) if (net_equity > 0 and cand_notional > 0) else 0.05
+                cand_pos = {
+                    "symbol": trade_symbol,
+                    "quantity": int(cand_sizing.get("shares") or 1),
+                    "avg_price": last_close,
+                    "market_value": cand_notional if cand_notional > 0 else (net_equity * est_weight),
+                    "sector": sector,
+                }
+
+                # Check portfolio limits (with post-trade TIMS stress & actual sector weights)
+                if not sizer.check_portfolio_limits(
+                    current_positions,
+                    sector,
+                    new_trade_weight=est_weight,
+                    account_equity=net_equity,
+                    new_position=cand_pos,
+                ):
                     logger.warning(f"Buy signal for {trade_symbol} rejected by portfolio limits.")
-                    log_decision("REJECTED_PORTFOLIO_LIMITS", False, "Portfolio limits (max positions or sector cap) exceeded")
+                    log_decision("REJECTED_PORTFOLIO_LIMITS", False, "Portfolio limits (max positions, sector cap, or TIMS stress) exceeded")
                     continue
 
                 # Check correlation limit
@@ -537,9 +606,6 @@ def run_trading_cycle(
                     logger.warning(f"Buy signal for {trade_symbol} rejected by correlation limits.")
                     log_decision("REJECTED_CORRELATION_LIMIT", False, "Correlation limit exceeded")
                     continue
-
-                # Apply sizing multiplier based on regime
-                sizing_equity = net_equity * size_multiplier
 
                 if use_options:
                     from src.strategy.option_selector import select_option

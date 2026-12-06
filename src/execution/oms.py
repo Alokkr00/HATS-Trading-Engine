@@ -12,6 +12,7 @@ import datetime as dt
 import json
 import os
 import random
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -52,8 +53,14 @@ class OrderManager:
         # Ensure log directory exists
         self.log_dir.mkdir(parents=True, exist_ok=True)
 
-        # Initialize Database Manager
-        self.db = DatabaseManager(self.log_dir / "trading_bot.db")
+        # Initialize Database Manager (prefer DATABASE_URL in production unless custom test log_dir)
+        from src.utils.paths import get_db_uri
+        default_log_dir = Path("data/execution")
+        if os.getenv("DATABASE_URL") and "pytest" not in sys.modules and self.log_dir == default_log_dir:
+            db_target: str | Path = get_db_uri()
+        else:
+            db_target = self.log_dir / "trading_bot.db"
+        self.db = DatabaseManager(db_target)
 
         # Initialize Sector Resolver
         self.sector_resolver = SectorResolver(self.log_dir / "sector_cache.json")

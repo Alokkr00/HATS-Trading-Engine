@@ -133,10 +133,11 @@ from src.utils.paths import (
     LOGS_DIR,
     RAW_DATA_DIR,
     DB_PATH,
+    get_db_uri,
 )
 
-# Global Database Manager
-db = DatabaseManager(DB_PATH)
+# Global Database Manager (uses DATABASE_URL if set, else SQLite DB_PATH)
+db = DatabaseManager(get_db_uri())
 
 
 # ============================================================
@@ -585,6 +586,18 @@ def get_transactions() -> list[dict[str, Any]]:
             })
     except Exception as e:
         logger.error(f"Error loading transactions from database: {e}")
+
+    # Fallback to live Alpaca filled orders if local logs/DB were wiped (e.g., Render cold boot)
+    if not txs:
+        try:
+            from src.execution.alpaca_client import AlpacaClient
+            if AlpacaClient.is_configured():
+                client = AlpacaClient()
+                broker_orders = client.get_recent_orders(limit=50, status="closed")
+                txs = [o for o in broker_orders if o.get("status") == "FILLED" and o.get("filled_qty", 0) > 0]
+        except Exception as ae:
+            logger.warning(f"Failed to load fallback transactions from Alpaca: {ae}")
+
     return sorted(txs, key=lambda x: x.get("timestamp", ""), reverse=True)[:50]
 
 
@@ -948,9 +961,56 @@ def get_performance() -> dict[str, Any]:
             )
             return builder.build_curve()
     except Exception as e:
-        logger.warning(f"Failed to query SQL transactions for performance curve (using mock fallback): {e}")
+        logger.warning(f"Failed to query SQL transactions for performance curve: {e}")
 
-    # Fallback/default mock data when no transaction history exists (matches test_api_performance)
+    # Live Alpaca fallback: reconstruct real equity curve & stats when local DB is empty
+    try:
+        from src.execution.alpaca_client import AlpacaClient
+        if AlpacaClient.is_configured():
+            client = AlpacaClient()
+            hist = client.get_portfolio_history(period="3M", timeframe="1D")
+            dates_hist = hist.get("dates", [])
+            equity_hist = hist.get("equity", [])
+            if len(equity_hist) >= 2:
+                eq_series = pd.Series(equity_hist, dtype=float)
+                daily_rets = eq_series.pct_change().dropna()
+                sharpe = 0.0
+                if not daily_rets.empty and daily_rets.std(ddof=1) > 0:
+                    sharpe = float(np.sqrt(252.0) * daily_rets.mean() / daily_rets.std(ddof=1))
+
+                cum_max = eq_series.cummax()
+                drawdowns = (eq_series - cum_max) / cum_max
+                max_dd = abs(float(drawdowns.min() * 100.0))
+
+                # Day-over-day win rate & profit factor from realized portfolio equity changes
+                pls = hist.get("profit_loss", [])
+                nonzero_pls = [float(p) for p in pls if abs(float(p)) > 1e-6]
+                wins = [p for p in nonzero_pls if p > 0]
+                losses = [p for p in nonzero_pls if p < 0]
+                win_rate = (len(wins) / len(nonzero_pls) * 100.0) if nonzero_pls else 0.0
+                gross_win = sum(wins)
+                gross_loss = abs(sum(losses))
+                profit_factor = (gross_win / gross_loss) if gross_loss > 0 else (999.0 if gross_win > 0 else 0.0)
+
+                filled_orders = client.get_recent_orders(limit=200, status="closed")
+                filled_count = sum(1 for o in filled_orders if o.get("status") == "FILLED")
+
+                return {
+                    "dates": dates_hist,
+                    "equity": equity_hist,
+                    "source": "alpaca_live",
+                    "stats": {
+                        "sharpe_ratio": round(sharpe, 2),
+                        "win_rate": round(win_rate, 1),
+                        "profit_factor": round(profit_factor, 2),
+                        "max_drawdown": round(max_dd, 2),
+                        "total_trades": filled_count,
+                    },
+                }
+    except Exception as ae:
+        logger.warning(f"Failed to fetch Alpaca portfolio history fallback: {ae}")
+
+    # Offline demo fallback when neither DB history nor Alpaca credentials exist
     dates = []
     equity = []
     now = dt.datetime.now()

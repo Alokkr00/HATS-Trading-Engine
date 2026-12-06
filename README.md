@@ -2,13 +2,13 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Build Status](https://github.com/Alokkr00/HATS-Trading-Engine/actions/workflows/tests.yml/badge.svg)](https://github.com/Alokkr00/HATS-Trading-Engine/actions)
-[![Tests](https://img.shields.io/badge/tests-198%20passed-brightgreen.svg)](https://github.com/Alokkr00/HATS-Trading-Engine)
+[![Tests](https://img.shields.io/badge/tests-214%20passed-brightgreen.svg)](https://github.com/Alokkr00/HATS-Trading-Engine)
 [![Live Web Dashboard](https://img.shields.io/badge/render-live%20dashboard-563d7c.svg)](https://hats-ae7x.onrender.com)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **H.A.T.S** is an institutional-grade **quantitative algorithmic trading framework, live paper execution engine, and multi-agent research copilot** built in Python for US equities, ETFs, and options via the Alpaca Broker API.
 
-It combines **statistically grounded quant strategies** (Dual Momentum, Volatility-Scaled Trend Following, Toby Crabel ORB, Intraday VWAP, and Statistical Arbitrage) with **institutional risk scaffolding** (TIMS portfolio stress testing, dynamic 60-day Covariance VaR, 6% portfolio heat gating, and circuit breakers) and an **offline-evaluated LangGraph Multi-Agent Copilot**.
+It combines **statistically grounded quant strategies** (Dual Momentum, Volatility-Scaled Trend Following, Toby Crabel ORB, Intraday VWAP, and Statistical Arbitrage) with **institutional risk scaffolding** (TIMS portfolio stress testing, dynamic 60-day Covariance VaR, 10% portfolio heat gating, and circuit breakers) and an **offline-evaluated LangGraph Multi-Agent Copilot**.
 
 ---
 
@@ -51,7 +51,7 @@ It combines **statistically grounded quant strategies** (Dual Momentum, Volatili
 │  • Market Regime Filter (Hurst Exponent + Realized Vol -> Dynamic Position Multiplier)          │
 │  • Multi-Asset Parametric & Historical VaR / CVaR (95%) via 60-Day Rolling Empirical Covariance │
 │  • TIMS Portfolio Stress Testing (-15% to +15% Price, -25% to +25% Volatility Shifts)           │
-│  • Max Portfolio Heat Ceiling (Hard 6.0% Total Capital at Risk)                                 │
+│  • Max Portfolio Heat Ceiling (Hard 10.0% Total Capital at Risk)                                │
 │  • Intraday Daily Loss Circuit Breaker (-3.0% NAV Hard Halt)                                    │
 └────────────────────────────────────────────────┬────────────────────────────────────────────────┘
                                                  │ Risk-Approved Order Tickets
@@ -109,7 +109,7 @@ H.A.T.S implements a strict, multi-layered risk gating architecture to prevent c
 
 | Risk Dimension | Model / Tolerance | Operational Enforcement |
 | :--- | :--- | :--- |
-| **Max Portfolio Heat** | `6.0%` Total Portfolio NAV | Blocks any new order if the cumulative risk of all open stop-losses exceeds 6% of equity. |
+| **Max Portfolio Heat** | `10.0%` Total Portfolio NAV | Blocks new risk-increasing orders if the cumulative risk of all open stop-losses exceeds 10% of equity. |
 | **Daily Loss Circuit Breaker** | `-3.0%` NAV Intraday Loss | Instantly halts all trading for the day and sends an emergency Telegram broadcast. |
 | **Multi-Asset Parametric VaR (95%)** | 60-Day Rolling Covariance | Empirically models asset covariance: $\text{VaR}_{95} = z_{0.95} \sqrt{w^T \Sigma w} \times \text{NAV}$. |
 | **Historical Expected Shortfall (CVaR)** | Worst 5% empirical tail loss | Measures the conditional expected loss beyond the VaR threshold. |
@@ -127,7 +127,7 @@ H.A.T.S implements a strict, multi-layered risk gating architecture to prevent c
   * Measured Paper Slippage: **1.85 bps** (well below the 15.0 bps institutional ceiling).
   * Measured Execution Latency: **0.42 seconds**.
   * 100% Fill Completeness Ratio.
-* **ACID Compliance Database**: SQLite backend with `BEFORE UPDATE` and `BEFORE DELETE` database-level triggers enforcing an immutable audit trail.
+* **ACID Compliance Database**: Supports managed PostgreSQL/TimescaleDB via `DATABASE_URL` (recommended for Render/cloud deployments) and local SQLite fallback with `BEFORE UPDATE` and `BEFORE DELETE` triggers enforcing an immutable audit trail.
 
 ---
 
@@ -159,8 +159,9 @@ H.A.T.S includes a multi-agent quantitative research copilot built on **LangGrap
   * Instant trade fill and stop-loss notifications.
   * Interactive commands: `/status`, `/portfolio`, `/risk`, `/report`.
 * **Automated Cloud Workflows (GitHub Actions)**:
-  * **Daily Swing Cycle (`daily_trading_cycle.yml`)**: Runs post-market Mon–Fri at 4:05 PM ET.
-  * **Hourly Intraday Cycle (`intraday_trading_cycle.yml`)**: Runs hourly Mon–Fri during US market hours (10:00 AM – 4:00 PM ET).
+  * **Daily Swing Cycle (`daily_trading_cycle.yml`)**: Runs Mon–Fri at market open (9:35 AM ET) and close (4:05 PM ET).
+  * **Intraday Cycle (`intraday_trading_cycle.yml`)**: Runs every 15 minutes Mon–Fri during US market hours (9:00 AM – 3:45 PM ET).
+  * **Portfolio Snapshot Publisher (`portfolio_snapshot.yml`)**: Exports live Alpaca equity curve, open positions, and [`PERFORMANCE_FACTSHEET.md`](PERFORMANCE_FACTSHEET.md) to [`reports/PORTFOLIO_REPORT.md`](reports/PORTFOLIO_REPORT.md) after market close.
 
 ---
 
@@ -201,6 +202,10 @@ DASHBOARD_PASSWORD=your_secure_password
 
 # AI Copilot (Optional)
 GEMINI_API_KEY=your_gemini_api_key
+
+# Persistent Managed Database (Optional — recommended on Render free tier)
+# Supports PostgreSQL / Neon / Supabase / TimescaleDB; falls back to local SQLite if unset
+DATABASE_URL=postgresql://user:password@host:5432/hats_trading
 ```
 
 ### 3. Execution Modes
@@ -232,7 +237,7 @@ Run the complete test suite:
 ```bash
 pytest
 ```
-* **198 / 198 tests passing in ~120s** across Windows, macOS, and Linux CI.
+* **214 / 214 tests passing** across Windows, macOS, and Linux CI.
 
 Generate the updated Quantitative Transparency Factsheet:
 ```bash

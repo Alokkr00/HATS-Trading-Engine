@@ -186,3 +186,17 @@ class TestDataStoreUnit:
         loaded = store.load("TEST", tz=MARKET_TZ)
         assert loaded.index.tz is not None
         assert str(loaded.index.tz) == MARKET_TZ
+
+    def test_interval_isolation(self, tmp_path: Path) -> None:
+        """Intraday interval files should never collide with daily 1d parquet cache."""
+        store = DataStore(raw_dir=tmp_path)
+        df_1d = generate_test_df("2025-01-01", 5, tz=MARKET_TZ)
+        df_15m = generate_test_df("2025-01-10", 3, tz=MARKET_TZ)
+
+        path_1d = store.save("SPY", df_1d, interval="1d")
+        path_15m = store.save("SPY", df_15m, interval="15m")
+
+        assert path_1d.name == "SPY.parquet"
+        assert path_15m.name == "SPY_15m.parquet"
+        assert len(store.load("SPY", interval="1d")) == 5
+        assert len(store.load("SPY", interval="15m")) == 3

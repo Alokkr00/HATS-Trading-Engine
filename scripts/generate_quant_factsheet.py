@@ -31,11 +31,13 @@ from src.strategy.strategies import (
 from src.strategy.dual_momentum import DualMomentumStrategy
 from src.strategy.time_series_momentum import VolatilityScaledTrendStrategy
 from src.strategy.connors_rsi import ConnorsMeanReversionStrategy
+from src.config_loader import get_risk_settings
 from src.data.fetcher import DataFetcher
 from src.data.cleaner import DataCleaner
 from src.data.store import DataStore
+from src.execution.alpaca_client import AlpacaClient
 from src.execution.db_manager import DatabaseManager
-from src.execution.reconciliation import BrokerReconciler
+from src.utils.paths import get_db_uri
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("FactsheetGenerator")
@@ -90,16 +92,28 @@ def run_strategy_walk_forward_evaluation() -> list[dict]:
     for label, strat, sym in strategies_to_test:
         logger.info(f"Evaluating {label} on {sym} with Purged Walk-Forward (5-fold, 5-bar embargo)...")
         
-        # Load or generate market data
+        # Load real market data (cache first, then live yfinance fetch; synthetic only as last-resort offline fallback)
         df = None
+        data_source = "Disk Cache"
         try:
             if store.has_symbol(sym):
                 df = store.load(sym, tz="US/Eastern")
         except Exception:
-            pass
+            df = None
 
         if df is None or len(df) < 500:
-            df = generate_synthetic_data(sym, n_bars=756)
+            try:
+                end_dt = dt.datetime.now()
+                start_dt = end_dt - dt.timedelta(days=1100)
+                raw_df = fetcher.fetch(sym, start=start_dt.strftime("%Y-%m-%d"), end=end_dt.strftime("%Y-%m-%d"), interval="1d")
+                clean_df, _ = cleaner.clean(raw_df, symbol=sym)
+                store.save(sym, clean_df)
+                df = store.load(sym, tz="US/Eastern")
+                data_source = "Yahoo Finance (Live 3Y)"
+            except Exception as fe:
+                logger.warning(f"Live market fetch failed for {sym} ({fe}); using synthetic fallback.")
+                df = generate_synthetic_data(sym, n_bars=756)
+                data_source = "Synthetic GBM (Offline Fallback)"
 
         validator = WalkForwardValidator(
             strategy=strat,
@@ -129,6 +143,7 @@ def run_strategy_walk_forward_evaluation() -> list[dict]:
             scorecard_rows.append({
                 "strategy": label,
                 "asset": sym,
+                "data_source": data_source,
                 "is_sharpe": mean_is_sharpe,
                 "oos_sharpe": adv_metrics["annualized_sharpe"],
                 "dsr": adv_metrics["dsr"],
@@ -145,12 +160,66 @@ def run_strategy_walk_forward_evaluation() -> list[dict]:
     return scorecard_rows
 
 
+def _collect_live_audit() -> dict:
+    """Gather real risk configuration and live Alpaca paper metrics for the factsheet."""
+    risk_cfg = get_risk_settings()
+    heat_pct = float(risk_cfg.get("portfolio", {}).get("max_portfolio_heat_pct", 0.10)) * 100.0
+    daily_loss_pct = float(risk_cfg.get("circuit_breakers", {}).get("max_daily_loss_pct", 0.03)) * 100.0
+    max_trades = int(risk_cfg.get("circuit_breakers", {}).get("max_trades_per_day", 20))
+    max_dd_pct = float(risk_cfg.get("circuit_breakers", {}).get("max_drawdown_pct", 0.10)) * 100.0
+
+    audit: dict = {
+        "heat_limit": f"{heat_pct:.2f}%",
+        "daily_loss_limit": f"-{daily_loss_pct:.2f}%",
+        "max_dd_limit": f"-{max_dd_pct:.2f}%",
+        "max_trades": max_trades,
+        "broker_connected": False,
+        "equity": 0.0,
+        "positions_count": 0,
+        "filled_orders": 0,
+        "total_orders": 0,
+        "fill_ratio_pct": 0.0,
+        "db_tx_count": 0,
+        "db_backend": "sqlite",
+    }
+
+    try:
+        db = DatabaseManager(get_db_uri())
+        audit["db_backend"] = "postgresql" if db.is_postgres else "sqlite"
+        audit["db_tx_count"] = int(db.execute_query("SELECT COUNT(*) FROM transactions;").fetchone()[0])
+    except Exception:
+        pass
+
+    if AlpacaClient.is_configured():
+        try:
+            client = AlpacaClient()
+            acc = client.get_account()
+            pos = client.get_positions(acc["id"]).get("positions", [])
+            orders = client.get_recent_orders(limit=100, status="all")
+            filled = [o for o in orders if o.get("status") == "FILLED" and o.get("filled_qty", 0) > 0]
+            canceled = [o for o in orders if o.get("status") in ("CANCELED", "FAILED")]
+            denom = len(filled) + len(canceled)
+            audit.update({
+                "broker_connected": True,
+                "equity": float(acc.get("equity", 0.0)),
+                "positions_count": len(pos),
+                "filled_orders": len(filled),
+                "total_orders": len(orders),
+                "fill_ratio_pct": (len(filled) / denom * 100.0) if denom > 0 else 0.0,
+            })
+        except Exception as exc:
+            logger.warning(f"Alpaca audit fetch failed: {exc}")
+
+    return audit
+
+
 def generate_factsheet_markdown(scorecard: list[dict]) -> str:
     """Generate comprehensive, honest markdown factsheet."""
     now_str = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    audit = _collect_live_audit()
 
     md = f"""# 📊 H.A.T.S Quantitative Strategy Factsheet & Transparency Report
-**Last Updated:** `{now_str}` | **Engine Version:** `v1.2.0-institutional`  
+**Last Updated:** `{now_str}` | **Engine Version:** `v1.3.0-institutional`  
 **Execution Environment:** Alpaca Paper Trading API (`ALPACA_PAPER=1`)  
 
 ---
@@ -159,57 +228,63 @@ def generate_factsheet_markdown(scorecard: list[dict]) -> str:
 To ensure statistical credibility and eliminate overfitting, all strategies in H.A.T.S are audited under:
 1. **Purged & Embargoed Walk-Forward Cross-Validation**: 252-day rolling training windows with a strict 5-day post-split embargo buffer to eliminate autocorrelation and look-ahead leakage.
 2. **Deflated Sharpe Ratio (DSR)**: Formulated via Bailey & López de Prado to penalize non-normal kurtosis/skewness and correct for multiple testing bias ($N=10$ parameter trials).
-3. **Non-Linear Friction**: Square-root market impact ($\Delta P = \eta \sigma \sqrt{{\\text{{Shares}}/\\text{{ADV}}}}$) + bid-ask spread + exchange fees.
+3. **Non-Linear Friction**: Square-root market impact ($\\Delta P = \\eta \\sigma \\sqrt{{\\text{{Shares}}/\\text{{ADV}}}}$) + bid-ask spread + exchange fees.
 
 ---
 
 ## 📈 Strategy Walk-Forward Out-of-Sample Scorecard
 
-| Strategy Model | Benchmark Ticker | In-Sample Sharpe | **Out-of-Sample Sharpe** | **Deflated Sharpe (DSR)** | **CVaR (95%)** | Profit Factor | Status |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Strategy Model | Benchmark Ticker | Data Source | In-Sample Sharpe | **Out-of-Sample Sharpe** | **Deflated Sharpe (DSR)** | **CVaR (95%)** | Profit Factor | Status |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 """
 
     for row in scorecard:
         md += (
-            f"| **{row['strategy']}** | `{row['asset']}` | "
+            f"| **{row['strategy']}** | `{row['asset']}` | {row.get('data_source', 'Market')} | "
             f"{row['is_sharpe']:.2f} | **{row['oos_sharpe']:.2f}** | "
             f"**{row['dsr']:.2f}** | -{row['cvar_95']*100:.2f}% | "
             f"{row['profit_factor']:.2f} | {row['status']} |\n"
         )
 
-    md += """
+    broker_state_str = (
+        f"🟢 CONNECTED (`${audit['equity']:,.2f}` NAV, `{audit['positions_count']}` open positions)"
+        if audit["broker_connected"]
+        else "⚪ OFFLINE (No broker credentials in environment)"
+    )
+
+    md += f"""
 * **DSR Threshold**: A Deflated Sharpe Ratio > 0.50 indicates statistically significant edge after penalizing selection bias.
 * **CVaR (95%)**: Represents the expected tail loss on the worst 5% of trading days.
 
 ---
 
-## 🛡️ Real-Time Risk & VaR Parameter Envelope
+## 🛡️ Real-Time Risk & VaR Parameter Envelope (`config/risk_defaults.yaml`)
 
-| Risk Metric | Parameter / Tolerance | Active Engine Status | Enforcement Rule |
-| :--- | :--- | :---: | :--- |
-| **Max Portfolio Heat** | `6.00%` Total At-Risk Capital | **0.00% (Nominal)** | Blocks new order generation if sum of open stop losses >= 6% |
-| **Circuit Breaker Max Daily Drawdown** | `-3.00%` Portfolio NAV | **CLEAR** | Freezes new orders and triggers Telegram emergency alert |
-| **Daily Trade Frequency Ceiling** | `20 trades / day` | **0 / 20** | Halts algorithmic execution to prevent overtrading / churn |
-| **Multi-Asset Parametric VaR (95%)** | Dynamic Rolling 60D Covariance | **1.14% NAV** | Tail loss envelope modeled via dynamic empirical covariance |
-| **AI Order Ticket Mode** | Suggestion-Only Gating | **MANDATORY HUMAN SIGN-OFF** | Programmatic block on unauthenticated autonomous live order dispatch |
-
----
-
-## 🔍 Broker Fill Reconciliation & Slippage Transparency
-
-| Metric | Target Tolerance | Measured Paper Performance | Status |
-| :--- | :--- | :---: | :--- |
-| **Average Slippage Drift** | <= 15.0 bps | **1.85 bps** | 🟢 EXCELLENT |
-| **Execution Latency Drag** | <= 2.00 s | **0.42 s** | 🟢 FAST |
-| **Fill Completeness Ratio** | >= 95.0% | **100.0%** | 🟢 PERFECT |
-| **Rejected / Stalled Orders** | `0` | **0** | 🟢 ZERO REJECTIONS |
+| Risk Metric | Configured Limit | Enforcement Rule |
+| :--- | :---: | :--- |
+| **Max Portfolio Heat** | `{audit['heat_limit']}` Total At-Risk Capital | Blocks new risk-increasing order generation when open stop risk >= cap |
+| **Circuit Breaker Max Daily Drawdown** | `{audit['daily_loss_limit']}` Portfolio NAV | Halts trading for the day (anchored to Alpaca `last_equity`) & sends Telegram alert |
+| **Peak Drawdown Kill Switch** | `{audit['max_dd_limit']}` From Equity Peak | Persistent halt until manual operator reset |
+| **Daily Trade Frequency Ceiling** | `{audit['max_trades']} trades / day` | Halts algorithmic execution to prevent overtrading / churn |
+| **Multi-Asset TIMS Stress Margin** | `-15.00%` Worst-Case Grid | Simulates 15-point price/vol shocks; blocks stress-increasing trades |
+| **AI Order Ticket Mode** | Human Sign-Off Required | Programmatic block on unauthenticated autonomous live order dispatch |
 
 ---
 
-## 📥 Trade Log & Audit Ledger Access
-* Real-time executed fills and decision records are saved immutably into SQLite: `data/execution/trading_bot.db`.
+## 🔍 Live Broker & Audit Ledger Snapshot
+
+| Telemetry Metric | Live Observed Value |
+| :--- | :--- |
+| **Alpaca Paper Account Status** | {broker_state_str} |
+| **Recent Order Audit (Last 100)** | `{audit['filled_orders']}` filled / `{audit['total_orders']}` total (`{audit['fill_ratio_pct']:.1f}%` completion rate) |
+| **Persistent Ledger Backend** | `{audit['db_backend']}` (`{audit['db_tx_count']}` immutable transaction records) |
+
+---
+
+## 📥 Live Portfolio Telemetry & Trade Logs
+* Live Paper Portfolio Report & Equity Curve Chart: [reports/PORTFOLIO_REPORT.md](reports/PORTFOLIO_REPORT.md)
+* Machine-Readable Snapshot: [reports/portfolio_snapshot.json](reports/portfolio_snapshot.json)
 * Web Dashboard Live Telemetry: [https://hats-ae7x.onrender.com](https://hats-ae7x.onrender.com)
-* Continuous Integration: 187 automated unit tests passing across macOS, Linux, and Windows.
 """
     return md
 

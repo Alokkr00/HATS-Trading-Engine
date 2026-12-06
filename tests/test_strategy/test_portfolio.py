@@ -289,3 +289,28 @@ def test_calculate_size_with_slippage() -> None:
     assert res["shares"] == 47
     assert res["notional_value"] == 4700.0
 
+
+def test_check_portfolio_limits_allows_stress_reducing_long_against_shorts() -> None:
+    """Risk-reducing long candidate passes TIMS stress even when existing short book exceeds 15%."""
+    sizer = PositionSizer(max_portfolio_positions=10, max_sector_exposure_pct=0.30)
+    # Net short $2.2M on $1.0M equity -> pre-trade stress fails (>15%), but adding long reduces stress
+    short_book = [
+        {"symbol": "XLRE", "qty": -20000, "avg_price": 50.0, "market_value": -1000000.0, "sector": "ETF"},
+        {"symbol": "XLE", "qty": -12000, "avg_price": 100.0, "market_value": -1200000.0, "sector": "Energy"},
+    ]
+    # Note: ETF is at 100% weight (>30%) on 1M equity, so pick a distinct sector ("Financial Services")
+    candidate = {
+        "symbol": "JPM",
+        "qty": 500,
+        "avg_price": 200.0,
+        "market_value": 100000.0,
+        "sector": "Financial Services",
+    }
+    assert sizer.check_portfolio_limits(
+        short_book,
+        "Financial Services",
+        new_trade_weight=0.10,
+        account_equity=1000000.0,
+        new_position=candidate,
+    ) is True
+

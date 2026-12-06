@@ -25,6 +25,7 @@ from src.utils.paths import (
     OMS_STATE_PATH,
     ensure_project_dirs,
     get_project_path,
+    get_db_uri,
 )
 
 
@@ -61,3 +62,13 @@ def test_get_project_path_helper():
     resolved = get_project_path("config", "settings.yaml")
     assert resolved == PROJECT_ROOT / "config" / "settings.yaml"
     assert resolved.is_file()
+
+
+def test_get_db_uri_normalizes_postgres(monkeypatch):
+    """Verify DATABASE_URL postgres:// scheme normalization when testing flag is active."""
+    monkeypatch.setenv("TESTING_DATABASE_URL", "1")
+    monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@localhost:5432/hats")
+    assert get_db_uri() == "postgresql://user:pass@localhost:5432/hats"
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    assert get_db_uri() == str(DB_PATH)

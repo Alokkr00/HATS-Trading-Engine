@@ -166,14 +166,18 @@ class TelegramListener:
     def send_trades(self) -> None:
         """Reply with trades executed today."""
         from src.execution.db_manager import DatabaseManager
+        from src.utils.paths import get_db_uri
+
+        db_uri = get_db_uri()
+        is_remote_pg = db_uri.startswith(("postgresql://", "postgres://"))
         db_path = PROJECT_ROOT / "data" / "execution" / "trading_bot.db"
-        
-        if not db_path.exists():
+
+        if not is_remote_pg and not db_path.exists():
             self.send_message("❌ No execution database found.")
             return
-            
+
         try:
-            db = DatabaseManager(str(db_path))
+            db = DatabaseManager(db_uri)
             today_iso = dt.date.today().isoformat()
             
             rows = db.execute_query(

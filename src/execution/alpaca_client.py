@@ -11,6 +11,7 @@ the responses to the same dict format the OMS already understands.
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 import os
 from typing import Any
@@ -416,3 +417,88 @@ class AlpacaClient:
         except Exception as exc:
             logger.error(f"Failed to fetch open orders from Alpaca: {exc}")
             raise self._classify_exception(exc, "fetching open orders") from exc
+
+    def get_portfolio_history(
+        self,
+        period: str = "3M",
+        timeframe: str = "1D",
+    ) -> dict[str, Any]:
+        """Return historical portfolio equity curve from Alpaca."""
+        try:
+            from alpaca.trading.requests import GetPortfolioHistoryRequest
+
+            req = GetPortfolioHistoryRequest(period=period, timeframe=timeframe)
+            hist = self._client.get_portfolio_history(history_filter=req)
+
+            dates: list[str] = []
+            equity: list[float] = []
+            profit_loss: list[float] = []
+
+            timestamps = getattr(hist, "timestamp", None) or []
+            equities = getattr(hist, "equity", None) or []
+            pls = getattr(hist, "profit_loss", None) or []
+
+            for i, ts in enumerate(timestamps):
+                eq_val = equities[i] if i < len(equities) else None
+                if eq_val is None or float(eq_val) <= 0:
+                    continue
+                d_str = dt.datetime.fromtimestamp(int(ts), tz=dt.timezone.utc).strftime("%Y-%m-%d")
+                dates.append(d_str)
+                equity.append(round(float(eq_val), 2))
+                pl_val = pls[i] if i < len(pls) and pls[i] is not None else 0.0
+                profit_loss.append(round(float(pl_val), 2))
+
+            return {
+                "dates": dates,
+                "equity": equity,
+                "profit_loss": profit_loss,
+            }
+        except Exception as exc:
+            logger.error(f"Failed to fetch Alpaca portfolio history: {exc}")
+            raise self._classify_exception(exc, "fetching portfolio history") from exc
+
+    def get_recent_orders(
+        self,
+        limit: int = 100,
+        status: str = "all",
+    ) -> list[dict[str, Any]]:
+        """Return recent orders from Alpaca normalized for reporting and telemetry."""
+        try:
+            from alpaca.trading.requests import GetOrdersRequest
+            from alpaca.trading.enums import QueryOrderStatus
+
+            status_map = {
+                "open": QueryOrderStatus.OPEN,
+                "closed": QueryOrderStatus.CLOSED,
+                "all": QueryOrderStatus.ALL,
+            }
+            q_status = status_map.get(status.lower(), QueryOrderStatus.ALL)
+            req = GetOrdersRequest(status=q_status, limit=limit)
+            orders = self._client.get_orders(filter=req)
+
+            result = []
+            for o in orders:
+                side_raw = str(getattr(o, "side", "")).upper()
+                side = "BUY" if "BUY" in side_raw else ("SELL" if "SELL" in side_raw else side_raw)
+                filled_qty = int(float(getattr(o, "filled_qty", 0) or 0))
+                qty = int(float(getattr(o, "qty", 0) or 0))
+                avg_px = float(getattr(o, "filled_avg_price", 0) or 0)
+                filled_at = getattr(o, "filled_at", None) or getattr(o, "submitted_at", None)
+                ts_str = filled_at.isoformat() if hasattr(filled_at, "isoformat") else str(filled_at or "")
+
+                result.append({
+                    "order_id": str(o.id),
+                    "client_order_id": str(o.client_order_id) if o.client_order_id else None,
+                    "symbol": str(o.symbol),
+                    "side": side,
+                    "qty": filled_qty if filled_qty > 0 else qty,
+                    "filled_qty": filled_qty,
+                    "price": avg_px,
+                    "avg_price": avg_px,
+                    "status": self._normalize_status(str(o.status)),
+                    "timestamp": ts_str,
+                })
+            return result
+        except Exception as exc:
+            logger.error(f"Failed to fetch recent orders from Alpaca: {exc}")
+            raise self._classify_exception(exc, "fetching recent orders") from exc

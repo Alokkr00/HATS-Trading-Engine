@@ -25,9 +25,9 @@ class WeeklyReportGenerator:
     def __init__(self, db_manager: DatabaseManager | None = None) -> None:
         """Initialize the generator with a database manager."""
         from src.execution.db_manager import DatabaseManager
-        from src.utils.paths import DB_PATH
+        from src.utils.paths import get_db_uri
         if db_manager is None:
-            self.db = DatabaseManager(str(DB_PATH))
+            self.db = DatabaseManager(get_db_uri())
         else:
             self.db = db_manager
 

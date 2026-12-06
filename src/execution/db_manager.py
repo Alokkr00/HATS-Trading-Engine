@@ -43,14 +43,23 @@ class CachedResult:
 class DatabaseManager:
     """Manages SQLite and PostgreSQL database connection pools, TimescaleDB migrations, and compliance loggers."""
 
-    def __init__(self, db_uri: str | Path) -> None:
+    def __init__(self, db_uri: str | Path | None = None) -> None:
         """Initialize the Database Manager.
 
         Args:
             db_uri: Either a local file path (SQLite) or a PostgreSQL connection string
-                (e.g., 'postgresql://user:pass@localhost:5432/db').
+                (e.g., 'postgresql://user:pass@localhost:5432/db'). Defaults to
+                ``get_db_uri()`` (``DATABASE_URL`` if configured, else SQLite ``DB_PATH``).
         """
-        self.db_uri = str(db_uri)
+        if db_uri is None:
+            from src.utils.paths import get_db_uri
+            db_uri = get_db_uri()
+
+        uri_str = str(db_uri).strip()
+        if uri_str.startswith("postgres://"):
+            uri_str = "postgresql://" + uri_str[len("postgres://"):]
+
+        self.db_uri = uri_str
         self.is_postgres = self.db_uri.startswith(("postgresql://", "postgres://", "postgresql+psycopg2://"))
 
         # Setup SQLAlchemy connection engines
@@ -517,10 +526,11 @@ class DatabaseManager:
             signals = log_entry.get("strategy_signals")
             signals_str = json.dumps(signals) if isinstance(signals, (dict, list)) else str(signals or "{}")
 
+            signals_expr = "CAST(:strategy_signals AS JSONB)" if self.is_postgres else ":strategy_signals"
             self.execute_query(
-                """
+                f"""
                 INSERT INTO decision_logs (cycle_id, timestamp, symbol, regime_hurst, strategy_signals, portfolio_equity, portfolio_heat, risk_passed, risk_reason, tims_stress_pct, action_taken)
-                VALUES (:cycle_id, :timestamp, :symbol, :regime_hurst, :strategy_signals, :portfolio_equity, :portfolio_heat, :risk_passed, :risk_reason, :tims_stress_pct, :action_taken);
+                VALUES (:cycle_id, :timestamp, :symbol, :regime_hurst, {signals_expr}, :portfolio_equity, :portfolio_heat, :risk_passed, :risk_reason, :tims_stress_pct, :action_taken);
                 """,
                 {
                     "cycle_id": log_entry["cycle_id"],
