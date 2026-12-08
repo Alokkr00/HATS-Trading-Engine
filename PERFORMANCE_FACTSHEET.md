@@ -1,5 +1,5 @@
 # 📊 H.A.T.S Quantitative Strategy Factsheet & Transparency Report
-**Last Updated:** `2026-12-06 12:56 UTC` | **Engine Version:** `v1.3.0-institutional`  
+**Last Updated:** `2026-12-08 07:08 UTC` | **Engine Version:** `v1.3.0-institutional`  
 **Execution Environment:** Alpaca Paper Trading API (`ALPACA_PAPER=1`)  
 
 ---
@@ -16,13 +16,13 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 
 | Strategy Model | Benchmark Ticker | Data Source | In-Sample Sharpe | **Out-of-Sample Sharpe** | **Deflated Sharpe (DSR)** | **CVaR (95%)** | Profit Factor | Status |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Dual Momentum (Antonacci GEM)** | `SPY` | Disk Cache | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
-| **Volatility-Scaled Trend (AQR TSMOM)** | `QQQ` | Disk Cache | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
-| **Connors 2-Day RSI Pullback** | `AAPL` | Disk Cache | 0.10 | **0.08** | **0.00** | -0.04% | 1.06 | 🟡 VALIDATING |
-| **MACD Histogram Trend** | `SPY` | Disk Cache | 0.55 | **0.18** | **0.00** | -0.09% | 1.09 | 🟡 VALIDATING |
-| **Sector ETF Momentum Rotation** | `XLK` | Disk Cache | 0.43 | **0.23** | **0.00** | -0.10% | 1.11 | 🟡 VALIDATING |
-| **Donchian Channel Breakout** | `NVDA` | Disk Cache | -0.11 | **0.23** | **0.00** | -0.13% | 1.14 | 🟡 VALIDATING |
-| **Pivot Point Intraday Reversion** | `MSFT` | Disk Cache | 0.24 | **0.17** | **0.00** | -0.23% | 1.05 | 🟡 VALIDATING |
+| **Dual Momentum (Antonacci GEM)** | `SPY` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
+| **Volatility-Scaled Trend (AQR TSMOM)** | `QQQ` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
+| **Connors 2-Day RSI Pullback** | `AAPL` | Yahoo Finance (Live 3Y) | 0.18 | **-0.44** | **0.00** | -0.07% | 0.75 | 🟡 VALIDATING |
+| **MACD Histogram Trend** | `SPY` | Disk Cache | 0.88 | **0.66** | **0.08** | -0.05% | 1.43 | 🟡 VALIDATING |
+| **Sector ETF Momentum Rotation** | `XLK` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
+| **Donchian Channel Breakout** | `NVDA` | Yahoo Finance (Live 3Y) | -0.54 | **0.74** | **0.10** | -0.09% | 1.62 | 🟡 VALIDATING |
+| **Pivot Point Intraday Reversion** | `MSFT` | Yahoo Finance (Live 3Y) | -1.09 | **-0.36** | **0.00** | -0.21% | 0.91 | 🟡 VALIDATING |
 
 * **DSR Threshold**: A Deflated Sharpe Ratio > 0.50 indicates statistically significant edge after penalizing selection bias.
 * **CVaR (95%)**: Represents the expected tail loss on the worst 5% of trading days.
@@ -46,9 +46,9 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 
 | Telemetry Metric | Live Observed Value |
 | :--- | :--- |
-| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,295,257.25` NAV, `5` open positions) |
+| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,286,083.42` NAV, `5` open positions) |
 | **Recent Order Audit (Last 100)** | `34` filled / `74` total (`45.9%` completion rate) |
-| **Persistent Ledger Backend** | `sqlite` (`18` immutable transaction records) |
+| **Persistent Ledger Backend** | `sqlite` (`0` immutable transaction records) |
 
 ---
 

@@ -1,6 +1,6 @@
 # H.A.T.S Live Paper Portfolio Report
 
-**Last Synced:** `2026-12-06 12:56 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
+**Last Synced:** `2026-12-08 07:08 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
 
 > All figures below are queried directly from the Alpaca Paper Trading API (`get_account`, `get_all_positions`, `get_portfolio_history`, `get_orders`). Nothing in this report is hardcoded or synthetic.
 
@@ -10,11 +10,11 @@
 
 | Metric | Live Paper Value |
 | :--- | :--- |
-| **Net Account Equity** | **$1,295,257.25** |
+| **Net Account Equity** | **$1,286,083.42** |
 | **Cash Balance** | $3,131,642.41 |
-| **Buying Power** | $1,897,565.38 |
-| **Window Return (64 trading days)** | **+29.53%** |
-| **Annualized Sharpe Ratio (Window)** | **3.91** |
+| **Buying Power** | $1,850,676.94 |
+| **Window Return (63 trading days)** | **+29.54%** |
+| **Annualized Sharpe Ratio (Window)** | **3.95** |
 | **Max Drawdown (Window)** | **-7.34%** |
 | **Daily Equity Win Rate** | 57.1% |
 | **Recent Order Fill Rate** | 34 filled / 74 total (45.9%) |
@@ -28,11 +28,11 @@
 
 | Symbol | Side | Qty | Avg Entry | Current Price | Market Value | Unrealized P&L |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `MSFT` | SHORT | -1,236 | $544.29 | $450.00 | $-556,200.00 | +$116,538.07 |
-| `PLTR` | SHORT | -1,767 | $192.41 | $177.92 | $-314,384.64 | +$25,603.09 |
-| `XLE` | SHORT | -9,174 | $67.88 | $62.91 | $-577,136.34 | +$45,635.58 |
-| `XLRE` | SHORT | -18,904 | $43.06 | $44.36 | $-838,581.44 | -$24,575.20 |
-| `XLV` | LONG | 2,427 | $167.75 | $185.38 | $449,917.26 | +$42,794.07 |
+| `MSFT` | SHORT | -1,236 | $544.29 | $460.49 | $-569,165.64 | +$103,572.43 |
+| `PLTR` | SHORT | -1,767 | $192.41 | $179.01 | $-316,310.67 | +$23,677.06 |
+| `XLE` | SHORT | -9,174 | $67.88 | $62.60 | $-574,292.40 | +$48,479.52 |
+| `XLRE` | SHORT | -18,904 | $43.06 | $44.19 | $-835,367.76 | -$21,361.52 |
+| `XLV` | LONG | 2,427 | $167.75 | $185.24 | $449,577.48 | +$42,454.29 |
 
 ---
 
@@ -63,4 +63,4 @@
 * **Max Portfolio Heat**: `10.00%`
 * **Daily Loss Circuit Breaker**: `-3.00%`
 * **Peak Drawdown Kill Switch**: `-10.00%`
-* **DB Persistent Audit Records**: `18` transactions, `110` decision logs
+* **DB Persistent Audit Records**: `0` transactions, `0` decision logs
