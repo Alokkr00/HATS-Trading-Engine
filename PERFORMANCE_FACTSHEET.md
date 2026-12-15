@@ -1,5 +1,5 @@
 # 📊 H.A.T.S Quantitative Strategy Factsheet & Transparency Report
-**Last Updated:** `2026-12-12 11:11 UTC` | **Engine Version:** `v1.3.0-institutional`  
+**Last Updated:** `2026-12-15 15:28 UTC` | **Engine Version:** `v1.3.0-institutional`  
 **Execution Environment:** Alpaca Paper Trading API (`ALPACA_PAPER=1`)  
 
 ---
@@ -18,11 +18,11 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Dual Momentum (Antonacci GEM)** | `SPY` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
 | **Volatility-Scaled Trend (AQR TSMOM)** | `QQQ` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
-| **Connors 2-Day RSI Pullback** | `AAPL` | Yahoo Finance (Live 3Y) | 0.25 | **-0.69** | **0.00** | -0.09% | 0.66 | 🟡 VALIDATING |
-| **MACD Histogram Trend** | `SPY` | Disk Cache | 0.94 | **-1.13** | **0.00** | -0.03% | 0.33 | 🟡 VALIDATING |
+| **Connors 2-Day RSI Pullback** | `AAPL` | Yahoo Finance (Live 3Y) | 0.28 | **-0.64** | **0.00** | -0.09% | 0.68 | 🟡 VALIDATING |
+| **MACD Histogram Trend** | `SPY` | Disk Cache | 0.89 | **-1.02** | **0.00** | -0.03% | 0.42 | 🟡 VALIDATING |
 | **Sector ETF Momentum Rotation** | `XLK` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
-| **Donchian Channel Breakout** | `NVDA` | Yahoo Finance (Live 3Y) | -0.30 | **-0.32** | **0.00** | -0.23% | 0.85 | 🟡 VALIDATING |
-| **Pivot Point Intraday Reversion** | `MSFT` | Yahoo Finance (Live 3Y) | -1.11 | **-0.04** | **0.01** | -0.22% | 0.99 | 🟡 VALIDATING |
+| **Donchian Channel Breakout** | `NVDA` | Yahoo Finance (Live 3Y) | -0.30 | **-0.15** | **0.01** | -0.21% | 0.92 | 🟡 VALIDATING |
+| **Pivot Point Intraday Reversion** | `MSFT` | Yahoo Finance (Live 3Y) | -1.07 | **-0.38** | **0.00** | -0.22% | 0.90 | 🟡 VALIDATING |
 
 * **DSR Threshold**: A Deflated Sharpe Ratio > 0.50 indicates statistically significant edge after penalizing selection bias.
 * **CVaR (95%)**: Represents the expected tail loss on the worst 5% of trading days.
@@ -46,7 +46,7 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 
 | Telemetry Metric | Live Observed Value |
 | :--- | :--- |
-| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,342,441.50` NAV, `5` open positions) |
+| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,354,511.53` NAV, `5` open positions) |
 | **Recent Order Audit (Last 100)** | `34` filled / `74` total (`45.9%` completion rate) |
 | **Persistent Ledger Backend** | `sqlite` (`0` immutable transaction records) |
 
