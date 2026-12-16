@@ -1,14 +1,14 @@
 {
-  "generated_at_utc": "2026-12-15 15:28 UTC",
+  "generated_at_utc": "2026-12-16 09:31 UTC",
   "broker_connected": true,
   "environment": "Alpaca Paper Trading (ALPACA_PAPER=1)",
   "account": {
     "status": "AccountStatus.ACTIVE",
     "currency": "USD",
-    "equity": 1354293.34,
-    "last_equity": 1366837.86,
+    "equity": 1370300.38,
+    "last_equity": 1377069.96,
     "cash": 3131642.41,
-    "buying_power": 2253597.87
+    "buying_power": 2341261.31
   },
   "positions": [
     {
@@ -16,45 +16,45 @@
       "qty": -1236,
       "side": "SHORT",
       "avg_entry_price": 544.2865,
-      "current_price": 430.4,
-      "market_value": -531974.4,
-      "unrealized_pl": 140763.67
+      "current_price": 425.7,
+      "market_value": -526165.2,
+      "unrealized_pl": 146572.87
     },
     {
       "symbol": "PLTR",
       "qty": -1767,
       "side": "SHORT",
       "avg_entry_price": 192.4096,
-      "current_price": 178.9,
-      "market_value": -316116.3,
-      "unrealized_pl": 23871.43
+      "current_price": 180.04,
+      "market_value": -318130.68,
+      "unrealized_pl": 21857.05
     },
     {
       "symbol": "XLE",
       "qty": -9174,
       "side": "SHORT",
       "avg_entry_price": 67.8844,
-      "current_price": 57.915,
-      "market_value": -531312.21,
-      "unrealized_pl": 91459.71
+      "current_price": 57.03,
+      "market_value": -523193.22,
+      "unrealized_pl": 99578.7
     },
     {
       "symbol": "XLRE",
       "qty": -18904,
       "side": "SHORT",
       "avg_entry_price": 43.06,
-      "current_price": 43.77,
-      "market_value": -827428.08,
-      "unrealized_pl": -13421.84
+      "current_price": 43.4559,
+      "market_value": -821490.33,
+      "unrealized_pl": -7484.09
     },
     {
       "symbol": "XLV",
       "qty": 2427,
       "side": "LONG",
       "avg_entry_price": 167.7475,
-      "current_price": 176.96,
-      "market_value": 429481.92,
-      "unrealized_pl": 22358.73
+      "current_price": 176.2,
+      "market_value": 427637.4,
+      "unrealized_pl": 20514.21
     }
   ],
   "equity_history": {
@@ -122,7 +122,8 @@
       "2026-12-10",
       "2026-12-11",
       "2026-12-12",
-      "2026-12-15"
+      "2026-12-15",
+      "2026-12-16"
     ],
     "equity": [
       1014124.18,
@@ -188,7 +189,8 @@
       1267009.29,
       1315485.86,
       1342441.5,
-      1366837.86
+      1366837.86,
+      1377069.96
     ],
     "profit_loss": [
       4812.05,
@@ -254,18 +256,19 @@
       9365.12,
       48476.57,
       26955.64,
-      24396.36
+      24396.36,
+      10232.1
     ]
   },
   "metrics": {
     "start_equity": 1014124.18,
-    "end_equity": 1366837.86,
-    "period_return_pct": 34.78,
-    "sharpe_ratio": 4.23,
+    "end_equity": 1377069.96,
+    "period_return_pct": 35.79,
+    "sharpe_ratio": 4.3,
     "max_drawdown_pct": 7.34,
-    "daily_win_rate_pct": 59.4,
-    "profit_factor": 1.97,
-    "observation_days": 64
+    "daily_win_rate_pct": 60.0,
+    "profit_factor": 2.0,
+    "observation_days": 65
   },
   "recent_filled_orders": [
     {
