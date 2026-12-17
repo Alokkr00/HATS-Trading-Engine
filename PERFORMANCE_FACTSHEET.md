@@ -1,5 +1,5 @@
 # 📊 H.A.T.S Quantitative Strategy Factsheet & Transparency Report
-**Last Updated:** `2026-12-16 09:31 UTC` | **Engine Version:** `v1.3.0-institutional`  
+**Last Updated:** `2026-12-17 01:48 UTC` | **Engine Version:** `v1.3.0-institutional`  
 **Execution Environment:** Alpaca Paper Trading API (`ALPACA_PAPER=1`)  
 
 ---
@@ -46,7 +46,7 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 
 | Telemetry Metric | Live Observed Value |
 | :--- | :--- |
-| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,370,300.38` NAV, `5` open positions) |
+| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,357,627.67` NAV, `5` open positions) |
 | **Recent Order Audit (Last 100)** | `34` filled / `74` total (`45.9%` completion rate) |
 | **Persistent Ledger Backend** | `sqlite` (`0` immutable transaction records) |
 
