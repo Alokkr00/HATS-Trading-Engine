@@ -1,5 +1,5 @@
 # 📊 H.A.T.S Quantitative Strategy Factsheet & Transparency Report
-**Last Updated:** `2026-12-17 01:48 UTC` | **Engine Version:** `v1.3.0-institutional`  
+**Last Updated:** `2026-12-18 00:39 UTC` | **Engine Version:** `v1.3.0-institutional`  
 **Execution Environment:** Alpaca Paper Trading API (`ALPACA_PAPER=1`)  
 
 ---
@@ -19,10 +19,10 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 | **Dual Momentum (Antonacci GEM)** | `SPY` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
 | **Volatility-Scaled Trend (AQR TSMOM)** | `QQQ` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
 | **Connors 2-Day RSI Pullback** | `AAPL` | Yahoo Finance (Live 3Y) | 0.16 | **-0.67** | **0.00** | -0.09% | 0.67 | 🟡 VALIDATING |
-| **MACD Histogram Trend** | `SPY` | Disk Cache | 0.65 | **-0.79** | **0.00** | -0.04% | 0.59 | 🟡 VALIDATING |
+| **MACD Histogram Trend** | `SPY` | Disk Cache | 0.62 | **-0.81** | **0.00** | -0.04% | 0.59 | 🟡 VALIDATING |
 | **Sector ETF Momentum Rotation** | `XLK` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
-| **Donchian Channel Breakout** | `NVDA` | Yahoo Finance (Live 3Y) | -0.30 | **-0.17** | **0.01** | -0.21% | 0.92 | 🟡 VALIDATING |
-| **Pivot Point Intraday Reversion** | `MSFT` | Yahoo Finance (Live 3Y) | -1.07 | **-0.57** | **0.00** | -0.22% | 0.86 | 🟡 VALIDATING |
+| **Donchian Channel Breakout** | `NVDA` | Yahoo Finance (Live 3Y) | -0.37 | **-0.34** | **0.00** | -0.09% | 0.75 | 🟡 VALIDATING |
+| **Pivot Point Intraday Reversion** | `MSFT` | Yahoo Finance (Live 3Y) | -1.01 | **-0.24** | **0.01** | -0.22% | 0.93 | 🟡 VALIDATING |
 
 * **DSR Threshold**: A Deflated Sharpe Ratio > 0.50 indicates statistically significant edge after penalizing selection bias.
 * **CVaR (95%)**: Represents the expected tail loss on the worst 5% of trading days.
@@ -46,7 +46,7 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 
 | Telemetry Metric | Live Observed Value |
 | :--- | :--- |
-| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,357,627.67` NAV, `5` open positions) |
+| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,302,010.82` NAV, `5` open positions) |
 | **Recent Order Audit (Last 100)** | `34` filled / `74` total (`45.9%` completion rate) |
 | **Persistent Ledger Backend** | `sqlite` (`0` immutable transaction records) |
 
