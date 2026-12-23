@@ -1,6 +1,6 @@
 # H.A.T.S Live Paper Portfolio Report
 
-**Last Synced:** `2026-12-22 02:42 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
+**Last Synced:** `2026-12-23 01:26 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
 
 > All figures below are queried directly from the Alpaca Paper Trading API (`get_account`, `get_all_positions`, `get_portfolio_history`, `get_orders`). Nothing in this report is hardcoded or synthetic.
 
@@ -10,13 +10,13 @@
 
 | Metric | Live Paper Value |
 | :--- | :--- |
-| **Net Account Equity** | **$1,246,310.12** |
+| **Net Account Equity** | **$1,234,681.43** |
 | **Cash Balance** | $3,131,642.41 |
-| **Buying Power** | $1,684,046.90 |
-| **Window Return (64 trading days)** | **+21.79%** |
-| **Annualized Sharpe Ratio (Window)** | **2.64** |
-| **Max Drawdown (Window)** | **-8.82%** |
-| **Daily Equity Win Rate** | 56.2% |
+| **Buying Power** | $1,622,412.75 |
+| **Window Return (64 trading days)** | **+20.27%** |
+| **Annualized Sharpe Ratio (Window)** | **2.47** |
+| **Max Drawdown (Window)** | **-9.61%** |
+| **Daily Equity Win Rate** | 54.7% |
 | **Recent Order Fill Rate** | 34 filled / 74 total (45.9%) |
 
 ![H.A.T.S Live Equity Curve](equity_curve.png)
@@ -28,11 +28,11 @@
 
 | Symbol | Side | Qty | Avg Entry | Current Price | Market Value | Unrealized P&L |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `MSFT` | SHORT | -1,236 | $544.29 | $460.80 | $-569,548.80 | +$103,189.27 |
-| `PLTR` | SHORT | -1,767 | $192.41 | $205.61 | $-363,312.87 | -$23,325.14 |
-| `XLE` | SHORT | -9,174 | $67.88 | $60.46 | $-554,660.04 | +$68,111.88 |
-| `XLRE` | SHORT | -18,904 | $43.06 | $43.94 | $-830,641.76 | -$16,635.52 |
-| `XLV` | LONG | 2,427 | $167.75 | $178.34 | $432,831.18 | +$25,707.99 |
+| `MSFT` | SHORT | -1,236 | $544.29 | $458.25 | $-566,397.00 | +$106,341.07 |
+| `PLTR` | SHORT | -1,767 | $192.41 | $205.90 | $-363,825.30 | -$23,837.57 |
+| `XLE` | SHORT | -9,174 | $67.88 | $61.45 | $-563,742.30 | +$59,029.62 |
+| `XLRE` | SHORT | -18,904 | $43.06 | $44.24 | $-836,312.96 | -$22,306.72 |
+| `XLV` | LONG | 2,427 | $167.75 | $178.54 | $433,316.58 | +$26,193.39 |
 
 ---
 
