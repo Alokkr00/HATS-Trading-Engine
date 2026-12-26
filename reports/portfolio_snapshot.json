@@ -1,14 +1,14 @@
 {
-  "generated_at_utc": "2026-12-25 01:22 UTC",
+  "generated_at_utc": "2026-12-26 01:14 UTC",
   "broker_connected": true,
   "environment": "Alpaca Paper Trading (ALPACA_PAPER=1)",
   "account": {
     "status": "AccountStatus.ACTIVE",
     "currency": "USD",
-    "equity": 1207198.1,
-    "last_equity": 1223422.24,
+    "equity": 1204105.37,
+    "last_equity": 1204105.37,
     "cash": 3131642.41,
-    "buying_power": 1462374.52
+    "buying_power": 1446292.33
   },
   "positions": [
     {
@@ -16,18 +16,18 @@
       "qty": -1236,
       "side": "SHORT",
       "avg_entry_price": 544.2865,
-      "current_price": 465.2,
-      "market_value": -574987.2,
-      "unrealized_pl": 97750.87
+      "current_price": 466.63,
+      "market_value": -576754.68,
+      "unrealized_pl": 95983.39
     },
     {
       "symbol": "PLTR",
       "qty": -1767,
       "side": "SHORT",
       "avg_entry_price": 192.4096,
-      "current_price": 207.41,
-      "market_value": -366493.47,
-      "unrealized_pl": -26505.74
+      "current_price": 208.16,
+      "market_value": -367818.72,
+      "unrealized_pl": -27830.99
     },
     {
       "symbol": "XLE",
@@ -122,6 +122,7 @@
       "2026-12-19",
       "2026-12-22",
       "2026-12-23",
+      "2026-12-24",
       "2026-12-24"
     ],
     "equity": [
@@ -188,7 +189,8 @@
       1255614.77,
       1244799.53,
       1234130.72,
-      1223422.24
+      1223422.24,
+      1204105.37
     ],
     "profit_loss": [
       8575.99,
@@ -254,18 +256,19 @@
       -46317.54,
       -10815.24,
       -10668.81,
-      -10708.48
+      -10708.48,
+      -19316.87
     ]
   },
   "metrics": {
     "start_equity": 1067429.18,
-    "end_equity": 1223422.24,
-    "period_return_pct": 14.61,
-    "sharpe_ratio": 1.87,
-    "max_drawdown_pct": 11.16,
-    "daily_win_rate_pct": 51.6,
-    "profit_factor": 1.32,
-    "observation_days": 64
+    "end_equity": 1204105.37,
+    "period_return_pct": 12.8,
+    "sharpe_ratio": 1.65,
+    "max_drawdown_pct": 12.56,
+    "daily_win_rate_pct": 50.8,
+    "profit_factor": 1.27,
+    "observation_days": 65
   },
   "recent_filled_orders": [
     {
