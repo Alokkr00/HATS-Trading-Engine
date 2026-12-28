@@ -10,6 +10,8 @@
 
 It combines **statistically grounded quant strategies** (Dual Momentum, Volatility-Scaled Trend Following, Toby Crabel ORB, Intraday VWAP, and Statistical Arbitrage) with **institutional risk scaffolding** (TIMS portfolio stress testing, dynamic 60-day Covariance VaR, 10% portfolio heat gating, and circuit breakers) and an **offline-evaluated LangGraph Multi-Agent Copilot**.
 
+> **Portfolio:** [alokkr00.github.io/Portfolio](https://alokkr00.github.io/Portfolio/#projects) | **LinkedIn:** [Alok Kumar](https://www.linkedin.com/in/alok-kumar-data-analyst/)
+
 ---
 
 ## 📑 Table of Contents
