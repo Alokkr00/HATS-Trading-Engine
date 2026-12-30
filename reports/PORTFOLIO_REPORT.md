@@ -1,6 +1,6 @@
 # H.A.T.S Live Paper Portfolio Report
 
-**Last Synced:** `2026-12-29 03:43 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
+**Last Synced:** `2026-12-30 01:53 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
 
 > All figures below are queried directly from the Alpaca Paper Trading API (`get_account`, `get_all_positions`, `get_portfolio_history`, `get_orders`). Nothing in this report is hardcoded or synthetic.
 
@@ -10,11 +10,11 @@
 
 | Metric | Live Paper Value |
 | :--- | :--- |
-| **Net Account Equity** | **$1,204,772.47** |
+| **Net Account Equity** | **$1,205,368.16** |
 | **Cash Balance** | $3,131,642.41 |
-| **Buying Power** | $1,452,615.40 |
-| **Window Return (63 trading days)** | **+13.07%** |
-| **Annualized Sharpe Ratio (Window)** | **1.71** |
+| **Buying Power** | $1,452,800.59 |
+| **Window Return (63 trading days)** | **+13.65%** |
+| **Annualized Sharpe Ratio (Window)** | **1.77** |
 | **Max Drawdown (Window)** | **-12.56%** |
 | **Daily Equity Win Rate** | 50.8% |
 | **Recent Order Fill Rate** | 34 filled / 74 total (45.9%) |
@@ -28,11 +28,11 @@
 
 | Symbol | Side | Qty | Avg Entry | Current Price | Market Value | Unrealized P&L |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `MSFT` | SHORT | -1,236 | $544.29 | $464.53 | $-574,159.08 | +$98,578.99 |
-| `PLTR` | SHORT | -1,767 | $192.41 | $206.81 | $-365,433.27 | -$25,445.54 |
-| `XLE` | SHORT | -9,174 | $67.88 | $62.40 | $-572,457.60 | +$50,314.32 |
-| `XLRE` | SHORT | -18,904 | $43.06 | $45.18 | $-854,082.72 | -$40,076.48 |
-| `XLV` | LONG | 2,427 | $167.75 | $180.99 | $439,262.73 | +$32,139.54 |
+| `MSFT` | SHORT | -1,236 | $544.29 | $462.21 | $-571,291.56 | +$101,446.51 |
+| `PLTR` | SHORT | -1,767 | $192.41 | $208.88 | $-369,090.96 | -$29,103.23 |
+| `XLE` | SHORT | -9,174 | $67.88 | $63.02 | $-578,145.48 | +$44,626.44 |
+| `XLRE` | SHORT | -18,904 | $43.06 | $44.87 | $-848,222.48 | -$34,216.24 |
+| `XLV` | LONG | 2,427 | $167.75 | $181.49 | $440,476.23 | +$33,353.04 |
 
 ---
 

@@ -1,5 +1,5 @@
 # 📊 H.A.T.S Quantitative Strategy Factsheet & Transparency Report
-**Last Updated:** `2026-12-29 03:43 UTC` | **Engine Version:** `v1.3.0-institutional`  
+**Last Updated:** `2026-12-30 01:54 UTC` | **Engine Version:** `v1.3.0-institutional`  
 **Execution Environment:** Alpaca Paper Trading API (`ALPACA_PAPER=1`)  
 
 ---
@@ -19,7 +19,7 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 | **Dual Momentum (Antonacci GEM)** | `SPY` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
 | **Volatility-Scaled Trend (AQR TSMOM)** | `QQQ` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
 | **Connors 2-Day RSI Pullback** | `AAPL` | Yahoo Finance (Live 3Y) | 0.26 | **-0.59** | **0.00** | -0.10% | 0.72 | 🟡 VALIDATING |
-| **MACD Histogram Trend** | `SPY` | Disk Cache | 0.69 | **-0.40** | **0.00** | -0.07% | 0.82 | 🟡 VALIDATING |
+| **MACD Histogram Trend** | `SPY` | Disk Cache | 0.69 | **-0.42** | **0.00** | -0.07% | 0.81 | 🟡 VALIDATING |
 | **Sector ETF Momentum Rotation** | `XLK` | Yahoo Finance (Live 3Y) | 0.00 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
 | **Donchian Channel Breakout** | `NVDA` | Yahoo Finance (Live 3Y) | -0.02 | **0.00** | **0.00** | -0.00% | 0.00 | 🟡 VALIDATING |
 | **Pivot Point Intraday Reversion** | `MSFT` | Yahoo Finance (Live 3Y) | -1.22 | **-0.23** | **0.01** | -0.22% | 0.94 | 🟡 VALIDATING |
@@ -46,7 +46,7 @@ To ensure statistical credibility and eliminate overfitting, all strategies in H
 
 | Telemetry Metric | Live Observed Value |
 | :--- | :--- |
-| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,204,772.47` NAV, `5` open positions) |
+| **Alpaca Paper Account Status** | 🟢 CONNECTED (`$1,205,368.16` NAV, `5` open positions) |
 | **Recent Order Audit (Last 100)** | `34` filled / `74` total (`45.9%` completion rate) |
 | **Persistent Ledger Backend** | `sqlite` (`0` immutable transaction records) |
 
