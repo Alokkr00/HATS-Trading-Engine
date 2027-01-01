@@ -1,6 +1,6 @@
 # H.A.T.S Live Paper Portfolio Report
 
-**Last Synced:** `2026-12-31 01:44 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
+**Last Synced:** `2027-01-01 01:56 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
 
 > All figures below are queried directly from the Alpaca Paper Trading API (`get_account`, `get_all_positions`, `get_portfolio_history`, `get_orders`). Nothing in this report is hardcoded or synthetic.
 
@@ -10,11 +10,11 @@
 
 | Metric | Live Paper Value |
 | :--- | :--- |
-| **Net Account Equity** | **$1,209,232.34** |
+| **Net Account Equity** | **$1,232,128.25** |
 | **Cash Balance** | $3,131,642.41 |
-| **Buying Power** | $1,477,495.89 |
-| **Window Return (63 trading days)** | **+13.09%** |
-| **Annualized Sharpe Ratio (Window)** | **1.71** |
+| **Buying Power** | $1,602,612.44 |
+| **Window Return (63 trading days)** | **+12.40%** |
+| **Annualized Sharpe Ratio (Window)** | **1.63** |
 | **Max Drawdown (Window)** | **-12.56%** |
 | **Daily Equity Win Rate** | 50.8% |
 | **Recent Order Fill Rate** | 34 filled / 74 total (45.9%) |
@@ -28,11 +28,11 @@
 
 | Symbol | Side | Qty | Avg Entry | Current Price | Market Value | Unrealized P&L |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `MSFT` | SHORT | -1,236 | $544.29 | $461.75 | $-570,726.58 | +$102,011.49 |
-| `PLTR` | SHORT | -1,767 | $192.41 | $213.95 | $-378,049.65 | -$38,061.92 |
-| `XLE` | SHORT | -9,174 | $67.88 | $62.67 | $-574,934.58 | +$47,837.34 |
-| `XLRE` | SHORT | -18,904 | $43.06 | $44.29 | $-837,258.16 | -$23,251.92 |
-| `XLV` | LONG | 2,427 | $167.75 | $180.70 | $438,558.90 | +$31,435.71 |
+| `MSFT` | SHORT | -1,236 | $544.29 | $456.51 | $-564,246.36 | +$108,491.71 |
+| `PLTR` | SHORT | -1,767 | $192.41 | $209.18 | $-369,621.06 | -$29,633.33 |
+| `XLE` | SHORT | -9,174 | $67.88 | $62.74 | $-575,576.76 | +$47,195.16 |
+| `XLRE` | SHORT | -18,904 | $43.06 | $43.70 | $-826,104.80 | -$12,098.56 |
+| `XLV` | LONG | 2,427 | $167.75 | $179.66 | $436,034.82 | +$28,911.63 |
 
 ---
 
