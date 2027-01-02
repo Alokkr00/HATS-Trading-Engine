@@ -1,6 +1,6 @@
 # H.A.T.S Live Paper Portfolio Report
 
-**Last Synced:** `2027-01-01 01:56 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
+**Last Synced:** `2027-01-02 02:00 UTC` | **Broker:** `Alpaca Paper API` | **Database Backend:** `sqlite`
 
 > All figures below are queried directly from the Alpaca Paper Trading API (`get_account`, `get_all_positions`, `get_portfolio_history`, `get_orders`). Nothing in this report is hardcoded or synthetic.
 
@@ -10,13 +10,13 @@
 
 | Metric | Live Paper Value |
 | :--- | :--- |
-| **Net Account Equity** | **$1,232,128.25** |
+| **Net Account Equity** | **$1,228,736.33** |
 | **Cash Balance** | $3,131,642.41 |
-| **Buying Power** | $1,602,612.44 |
-| **Window Return (63 trading days)** | **+12.40%** |
-| **Annualized Sharpe Ratio (Window)** | **1.63** |
+| **Buying Power** | $1,584,974.46 |
+| **Window Return (64 trading days)** | **+14.09%** |
+| **Annualized Sharpe Ratio (Window)** | **1.80** |
 | **Max Drawdown (Window)** | **-12.56%** |
-| **Daily Equity Win Rate** | 50.8% |
+| **Daily Equity Win Rate** | 51.6% |
 | **Recent Order Fill Rate** | 34 filled / 74 total (45.9%) |
 
 ![H.A.T.S Live Equity Curve](equity_curve.png)
@@ -28,8 +28,8 @@
 
 | Symbol | Side | Qty | Avg Entry | Current Price | Market Value | Unrealized P&L |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `MSFT` | SHORT | -1,236 | $544.29 | $456.51 | $-564,246.36 | +$108,491.71 |
-| `PLTR` | SHORT | -1,767 | $192.41 | $209.18 | $-369,621.06 | -$29,633.33 |
+| `MSFT` | SHORT | -1,236 | $544.29 | $457.31 | $-565,235.16 | +$107,502.91 |
+| `PLTR` | SHORT | -1,767 | $192.41 | $210.54 | $-372,024.18 | -$32,036.45 |
 | `XLE` | SHORT | -9,174 | $67.88 | $62.74 | $-575,576.76 | +$47,195.16 |
 | `XLRE` | SHORT | -18,904 | $43.06 | $43.70 | $-826,104.80 | -$12,098.56 |
 | `XLV` | LONG | 2,427 | $167.75 | $179.66 | $436,034.82 | +$28,911.63 |
